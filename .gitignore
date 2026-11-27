@@ -33,3 +33,6 @@ test/.coverage
 *.dump
 # Configuração de backup é específica de cada máquina (caminhos de pastas).
 scripts/backup/backup.config.json
+
+# Programa gerado por "Gerar Executavel.bat" (nao versionar binarios)
+/Recanto Mini Dogs.exe

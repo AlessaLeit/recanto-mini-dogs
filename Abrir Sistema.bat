@@ -12,7 +12,7 @@ if not exist ".env" (
     echo  [!] Nao encontrei o arquivo de configuracao ^(.env^) nesta pasta.
     echo      Chame quem cuida do sistema para ajudar.
     echo.
-    pause
+    if not defined RECANTO_SEM_PAUSA pause
     exit /b 1
 )
 
@@ -21,7 +21,7 @@ if errorlevel 1 (
     echo  [!] O Docker Desktop nao esta instalado neste computador.
     echo      Chame quem cuida do sistema para ajudar.
     echo.
-    pause
+    if not defined RECANTO_SEM_PAUSA pause
     exit /b 1
 )
 
@@ -33,7 +33,7 @@ echo  [1/4] Ligando o Docker Desktop... isso pode levar ate 2 minutos.
 start "" "%ProgramFiles%\Docker\Docker\Docker Desktop.exe"
 set /a tentativas=0
 :esperar_docker
-timeout /t 5 /nobreak >nul
+ping -n 6 127.0.0.1 >nul
 docker info >nul 2>&1
 if not errorlevel 1 goto docker_ok
 set /a tentativas+=1
@@ -41,7 +41,7 @@ if %tentativas% lss 48 goto esperar_docker
 echo.
 echo  [!] O Docker nao ligou. Reinicie o computador e tente de novo.
 echo.
-pause
+if not defined RECANTO_SEM_PAUSA pause
 exit /b 1
 
 :docker_ok
@@ -58,7 +58,7 @@ if errorlevel 1 (
     echo  [!] Nao consegui iniciar o sistema. Detalhes em: %TEMP%\recanto_docker.log
     echo      Mande esse arquivo para quem cuida do sistema.
     echo.
-    pause
+    if not defined RECANTO_SEM_PAUSA pause
     exit /b 1
 )
 
@@ -70,7 +70,7 @@ curl -s -f -o nul http://localhost/ >nul 2>&1
 if not errorlevel 1 goto site_ok
 set /a tentativas+=1
 if %tentativas% geq 60 goto site_demorou
-timeout /t 3 /nobreak >nul
+ping -n 4 127.0.0.1 >nul
 goto esperar_site
 
 :site_demorou
@@ -78,7 +78,7 @@ echo.
 echo  [!] O sistema demorou demais para responder.
 echo      Espere um minuto e abra este atalho de novo.
 echo.
-pause
+if not defined RECANTO_SEM_PAUSA pause
 exit /b 1
 
 :site_ok
@@ -100,5 +100,5 @@ forfiles /p "%PASTA_BACKUP%" /m backup_*.sql /d -30 /c "cmd /c del @path" >nul 2
 echo.
 echo  Tudo pronto! Abrindo o sistema no navegador...
 start "" http://localhost
-timeout /t 3 /nobreak >nul
+ping -n 4 127.0.0.1 >nul
 exit /b 0

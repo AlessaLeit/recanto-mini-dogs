@@ -33,7 +33,9 @@ services:
       DATABASE_SAVE_DATA_CHATS: "false"
       CACHE_REDIS_ENABLED: "false"
       CACHE_LOCAL_ENABLED: "true"
-      CORS_ORIGIN: "http://localhost"  # só acessível internamente; não precisa de "*"
+      # Precisa ser "*": o backend chama a Evolution sem cabeçalho Origin e ela recusa
+      # ("Not allowed by CORS") se não for. Sem risco: a porta não é publicada no host.
+      CORS_ORIGIN: "*"
       LOG_LEVEL: "INFO"
     # Sem 'ports': só acessível dentro da rede interna do Docker, igual em dev.
     volumes:

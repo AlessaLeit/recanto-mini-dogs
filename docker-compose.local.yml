@@ -37,7 +37,9 @@ services:
       DATABASE_SAVE_DATA_CHATS: "false"
       CACHE_REDIS_ENABLED: "false"
       CACHE_LOCAL_ENABLED: "true"
-      CORS_ORIGIN: "http://localhost"
+      # Precisa ser "*": o backend chama a Evolution sem cabeçalho Origin e ela recusa
+      # ("Not allowed by CORS") se não for. Sem risco: a porta não é publicada no host.
+      CORS_ORIGIN: "*"
       LOG_LEVEL: "INFO"
     volumes:
       - evolution_instances:/evolution/instances

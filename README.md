@@ -117,7 +117,9 @@ Fila dos pacotes fechados de clientes que recebem a comanda em papel. O PDF sai 
 
 ### Uso diário no Windows (Docker Desktop) — recomendado para a usuária final
 
-1. Uma vez só: dê dois cliques em `Criar atalho na Area de Trabalho.bat` (cria o ícone **Recanto Mini Dogs**).
+1. Uma vez só: dê dois cliques em `Gerar Executavel.bat` (cria o programa `Recanto Mini Dogs.exe`, com janela de
+   letras grandes) e depois em `Criar atalho na Area de Trabalho.bat` (cria o ícone **Recanto Mini Dogs**).
+   O `.exe` precisa ficar dentro da pasta do projeto; ele não é versionado no Git.
 2. No dia a dia: dois cliques no ícone. Ele liga o Docker Desktop se preciso, inicia o sistema, faz uma
    cópia de segurança do dia (em `Documentos\Backups Recanto Mini Dogs`, guarda 30 dias) e abre
    `http://localhost` no navegador.
