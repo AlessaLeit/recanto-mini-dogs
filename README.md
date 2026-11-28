@@ -93,6 +93,15 @@ na raiz do projeto. O sistema só responde neste computador (127.0.0.1); os dado
 
 ---
 
+#### Usar um PC como servidor da rede (outro PC só abre o navegador)
+
+Para um computador que não roda Docker (ex.: Windows 7), use outro PC (Windows 10/11, com o sistema instalado
+como acima) como servidor: rode `Liberar Acesso na Rede.bat` nele (pede administrador; libera a porta 80 só
+para a rede local privada, impede o PC de dormir e mostra o endereço, ex.: `http://192.168.0.29`). No outro PC,
+abra o endereço no navegador (no Windows 7 use o Firefox ESR 115). O servidor precisa ficar ligado, com o Docker
+aberto; reserve um IP fixo para ele no roteador. Para desfazer: `Voltar ao Modo Local.bat`.
+A conexão é HTTP puro: use só em rede doméstica de confiança.
+
 ### Opção 1: Windows — Start com 1 Clique
 
 Execute o arquivo `start.bat` na raiz do projeto:
