@@ -14,6 +14,7 @@
     </div>
 
     <!-- Info Cards -->
+    <p class="aviso-kpis">Clique em um dos indicadores abaixo para alterar.</p>
     <div class="info-cards">
       <div class="info-card clickable" @click="abrirEditarPacote" title="Clique para editar plano">
         <span class="info-label">Plano</span>
@@ -1161,6 +1162,9 @@ onMounted(carregarPacote)
   font-weight: 700;
   transition: all 0.15s;
   line-height: 1;
+}
+.aviso-kpis {
+  margin: 0 0 0.6rem; font-size: 0.85rem; font-weight: 600; color: var(--text-muted);
 }
 .btn-acao { display: inline-flex; align-items: center; justify-content: center; }
 .icone-acao { width: 16px; height: 16px; display: block; }
