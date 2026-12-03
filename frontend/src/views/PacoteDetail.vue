@@ -24,7 +24,13 @@
       <div class="info-card clickable" @click="abrirEditarPacote" title="Clique para editar dia">
         <span class="info-label">Dia da Semana</span>
         <span class="info-value">{{ formatarDiaSemana(pacote?.dia_da_semana) }}</span>
-        <span class="info-sub">{{ pacote?.turno === 'tarde' ? 'Tarde' : 'Manhã' }} · datas geradas automaticamente</span>
+        <span class="info-sub">datas geradas automaticamente</span>
+      </div>
+
+      <div class="info-card clickable" @click="abrirEditarPacote" title="Clique para editar o período">
+        <span class="info-label">Período</span>
+        <span class="info-value">{{ pacote?.turno === 'tarde' ? '🌇 TARDE' : '🌅 MANHÃ' }}</span>
+        <span class="info-sub">Clique para alterar</span>
       </div>
 
       <div class="info-card clickable" @click="abrirEditarPacote" title="Clique para editar valores">
@@ -85,6 +91,7 @@
         <thead>
           <tr>
             <th>Data</th>
+            <th>Período</th>
             <th>Status</th>
             <th>Itens Extras</th>
             <th>Valor Banho</th>
@@ -95,6 +102,11 @@
         <tbody>
           <tr v-for="ag in agendamentos" :key="ag.id" :class="ag.status_presenca">
             <td><strong>{{ formatarData(ag.data_banho) }}</strong></td>
+            <td :class="{ 'clickable-cell': !pacote?.fechado }" @click="!pacote?.fechado && abrirEditarExtras(ag)">
+              <span class="turno-badge" :class="ag.turno === 'tarde' ? 'tarde' : 'manha'">
+                {{ ag.turno === 'tarde' ? 'Tarde' : 'Manhã' }}
+              </span>
+            </td>
             <td :class="{ 'clickable-cell': !pacote?.fechado }" @click="!pacote?.fechado && abrirEditarExtras(ag)">
               <!-- Pacote multi-cachorro: mostra o status de cada pet do dia -->
               <template v-if="qtdCachorros > 1">
@@ -125,7 +137,7 @@
         </tbody>
         <tfoot>
           <tr class="total-row">
-            <td colspan="3" style="text-align:right"><strong>Total do Pacote (Banhos + Extras):</strong></td>
+            <td colspan="4" style="text-align:right"><strong>Total do Pacote (Banhos + Extras):</strong></td>
             <td colspan="3"><strong>R$ {{ formatarValor(totalPacote) }}</strong></td>
           </tr>
         </tfoot>
@@ -320,6 +332,13 @@
           <h3>Editar Agendamento</h3>
           <p class="modal-sub">✨ {{ pacote?.pet_nome }}</p>
         </div>
+        <div class="form-group">
+          <label for="edit-turno">Período em que o cachorro veio</label>
+          <select id="edit-turno" v-model="formExtras.turno">
+            <option value="manha">🌅 Manhã</option>
+            <option value="tarde">🌇 Tarde</option>
+          </select>
+        </div>
         <!-- Pacote com 1 cachorro: um único status para o dia -->
         <div class="form-group" v-if="qtdCachorros === 1">
           <label for="edit-status">Status de Presença</label>
@@ -497,7 +516,7 @@ const pagamentoRemovendo = ref(null)
 const agExtras = ref(null)
 // presencas: status por cachorro (id -> pendente/concluido/faltou) usado em
 // pacotes multi-cachorro, onde um pet pode faltar e o outro não no mesmo dia.
-const formExtras = ref({ info: '', valor_extra: 0, status_presenca: 'pendente', presencas: {} })
+const formExtras = ref({ info: '', valor_extra: 0, status_presenca: 'pendente', turno: 'manha', presencas: {} })
 const formPacote = ref({ tipo_plano: '', dia_da_semana: '', turno: 'manha', valor_banho_base: 0, valor_cobrado: 0, valor_transporte: 0 });
 // Valor do banho por cachorro adicional (pacotes multi-cachorro), keyed por id do cachorro.
 const formValoresCachorros = reactive({})
@@ -803,6 +822,7 @@ function abrirEditarExtras(ag) {
     info,
     valor_extra: valor,
     status_presenca: ag.status_presenca || 'pendente',
+    turno: ag.turno === 'tarde' ? 'tarde' : 'manha',
     presencas
   }
   showModalExtras.value = true
@@ -811,7 +831,8 @@ function abrirEditarExtras(ag) {
 async function salvarExtras() {
   try {
     const payload = {
-      extras: { info: formExtras.value.info, valor_extra: formExtras.value.valor_extra }
+      extras: { info: formExtras.value.info, valor_extra: formExtras.value.valor_extra },
+      turno: formExtras.value.turno
     }
 
     if (qtdCachorros.value > 1) {
@@ -1119,6 +1140,12 @@ onMounted(carregarPacote)
 }
 .status-badge-pet:last-child { margin-bottom: 0; }
 
+.turno-badge {
+  display: inline-block; padding: 3px 10px; border-radius: 5px;
+  font-size: 0.78rem; font-weight: 800;
+}
+.turno-badge.manha { background: #fff4d6; color: #7a5500; }
+.turno-badge.tarde { background: #e8e4f6; color: #4a3a82; }
 .status-badge.pendente  { background: var(--dourado-claro); color: #6b4c00; }
 .status-badge.concluido { background: var(--verde-bg);      color: var(--verde); }
 .status-badge.faltou    { background: #fdeaea;              color: #b94040; }

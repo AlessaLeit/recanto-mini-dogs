@@ -357,3 +357,24 @@ def test_pacote_atualizar_turno_move_banhos_pendentes():
     assert r.json()["turno"] == "tarde"
     ags = client.get(f"/api/v1/pacotes/{p['id']}/agendamentos").json()
     assert ags and all(a["turno"] == "tarde" for a in ags)
+
+
+def test_agendamento_do_pacote_permite_editar_turno_individual():
+    cid = _novo_cachorro_para_pacote("Mia")
+    p = client.post("/api/v1/pacotes/", json={
+        "cachorro_id": cid, "tipo_plano": "semanal", "dia_da_semana": "sexta",
+        "valor_banho_base": 80, "valor_cobrado": 320}).json()
+    ags = client.get(f"/api/v1/pacotes/{p['id']}/agendamentos").json()
+    assert ags and all(a["turno"] == "manha" for a in ags)
+
+    r = client.put(f"/api/v1/agendamentos/{ags[0]['id']}", json={"turno": "tarde"})
+    assert r.status_code == 200, r.text
+    assert r.json()["turno"] == "tarde"
+
+    depois = client.get(f"/api/v1/pacotes/{p['id']}/agendamentos").json()
+    turnos = {a["id"]: a["turno"] for a in depois}
+    assert turnos[ags[0]["id"]] == "tarde"
+    assert all(t == "manha" for i, t in turnos.items() if i != ags[0]["id"])
+
+    # turno inválido é recusado
+    assert client.put(f"/api/v1/agendamentos/{ags[0]['id']}", json={"turno": "noite"}).status_code == 422
