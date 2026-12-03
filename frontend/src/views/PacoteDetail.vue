@@ -9,7 +9,7 @@
         <p class="subheader">{{ pacote?.cliente_nome }}</p>
       </div>
       <div class="status-pill" :class="pacote?.status_pagamento" style="margin-right: 1rem;">
-        {{ pacote?.status_pagamento?.toUpperCase() || 'EM ABERTO' }}
+        {{ (pacote?.status_pagamento || 'em_aberto').replace(/_/g, ' ').toUpperCase() }}
       </div>
     </div>
 
