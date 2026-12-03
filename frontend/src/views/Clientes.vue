@@ -45,7 +45,6 @@
               <div class="dog-left">
                 <span class="dog-nome">🐾 {{ dog.nome }}</span>
                 <span class="dog-info">{{ dog.raca }} · {{ rotuloPorte(dog.porte) }}</span>
-                <span v-if="dog.observacoes" class="dog-obs" :title="dog.observacoes">📝 {{ dog.observacoes }}</span>
               </div>
               <div class="dog-actions">
                 <button @click="editarCachorro(cliente, dog)" class="btn btn-ghost btn-sm">Editar</button>
@@ -53,6 +52,7 @@
                 <button @click="confirmarExclusaoCachorro(cliente.id, dog)" class="btn btn-danger btn-sm">🗑️</button>
               </div>
             </div>
+            <span v-if="dog.observacoes" class="dog-obs">{{ dog.observacoes }}</span>
           </div>
         </div>
         <div v-else class="no-pets">Nenhum pet cadastrado ainda.</div>
@@ -343,7 +343,7 @@ onMounted(() => { clientesStore.fetchClientes() })
 .dog-nome { font-weight: 800; color: var(--marrom); font-size: 0.95rem; }
 .dog-info { font-size: 0.82rem; color: var(--text-muted); }
 .dog-actions { display: flex; gap: 0.4rem; }
-.dog-obs { font-size: 0.8rem; color: var(--text-muted); font-style: italic; min-width: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.dog-obs { font-size: 0.8rem; color: var(--text-muted); font-style: italic; display: block; margin-top: 0.4rem; overflow-wrap: anywhere; white-space: pre-line; }
 .no-pets { padding: 0.75rem; color: var(--text-muted); font-size: 0.9rem; font-style: italic; margin-top: 0.6rem; text-align: center; }
 
 /* BOTÕES */
