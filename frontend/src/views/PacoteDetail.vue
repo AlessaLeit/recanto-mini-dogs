@@ -59,7 +59,7 @@
       </div>
 
       <div class="info-card">
-        <span class="info-label">Qtd Banhos</span>
+        <span class="info-label">Quantidade de Banhos</span>
         <span class="info-value">{{ pacote?.total_agendamentos || 0 }}</span>
       </div>
     </div>
