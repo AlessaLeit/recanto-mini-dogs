@@ -3,7 +3,7 @@
 
     <!-- Header -->
     <div class="header">
-      <button @click="voltar" class="btn-back">← Voltar</button>
+      <button @click="voltar" class="btn-back" title="Voltar" aria-label="Voltar">←</button>
       <div class="header-info">
         <h1>{{ pacote?.pet_nome || 'Pacote' }}</h1>
         <p class="subheader">{{ pacote?.cliente_nome }}</p>
