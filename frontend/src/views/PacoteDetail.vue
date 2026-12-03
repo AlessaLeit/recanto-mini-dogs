@@ -19,27 +19,21 @@
       <div class="info-card clickable" @click="abrirEditarPacote" title="Clique para editar plano">
         <span class="info-label">Plano</span>
         <span class="info-value">{{ pacote?.tipo_plano?.toUpperCase() }}</span>
-        <span class="info-sub">{{ pacote?.limite_banhos_mes }} banhos/mês</span>
       </div>
 
       <div class="info-card clickable" @click="abrirEditarPacote" title="Clique para editar dia">
         <span class="info-label">Dia da Semana</span>
         <span class="info-value">{{ formatarDiaSemana(pacote?.dia_da_semana) }}</span>
-        <span class="info-sub">datas geradas automaticamente</span>
       </div>
 
       <div class="info-card clickable" @click="abrirEditarPacote" title="Clique para editar o período">
         <span class="info-label">Período</span>
         <span class="info-value">{{ pacote?.turno === 'tarde' ? 'TARDE' : 'MANHÃ' }}</span>
-        <span class="info-sub">Clique para alterar</span>
       </div>
 
       <div class="info-card clickable" @click="abrirEditarPacote" title="Clique para editar valores">
         <span class="info-label">Valor Base do Banho</span>
         <span class="info-value">R$ {{ formatarValor(pacote?.valor_banho_base || 0) }}</span>
-        <span class="info-sub" v-if="qtdCachorros > 1">
-          {{ qtdCachorros }} cachorros = R$ {{ formatarValor(valorBanhoEquivalente) }}/dia
-        </span>
       </div>
 
       <div class="info-card clickable" @click="abrirEditarPacote" title="Clique para editar valores">
@@ -62,7 +56,6 @@
       <div class="info-card clickable" @click="abrirEditarPacote" title="Clique para editar transporte">
         <span class="info-label">Transporte</span>
         <span class="info-value">R$ {{ formatarValor(pacote?.valor_transporte || 0) }}</span>
-        <span class="info-sub">Clique para alterar</span>
       </div>
 
       <div class="info-card">
