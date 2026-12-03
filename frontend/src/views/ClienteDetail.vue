@@ -1,12 +1,12 @@
 <template>
   <div class="cliente-detail">
     <div class="header">
-      <button @click="voltar" class="btn-back">← Voltar</button>
+      <button @click="voltar" class="btn-back" title="Voltar" aria-label="Voltar">←</button>
       <div class="header-info">
         <h1>{{ cliente?.nome || 'Cliente' }}</h1>
         <p class="subheader" v-if="cliente?.whatsapp || cliente?.endereco">
-          <span v-if="cliente.whatsapp">💬 {{ cliente.whatsapp }}</span>
-          <span v-if="cliente.endereco">📍 {{ cliente.endereco }}</span>
+          <span v-if="cliente.whatsapp">{{ cliente.whatsapp }}</span>
+          <span v-if="cliente.endereco">{{ cliente.endereco }}</span>
         </p>
       </div>
 
@@ -14,7 +14,7 @@
            Entra sozinho no próximo pacote que for criado. -->
       <div class="credito-area">
         <span v-if="credito.saldo > 0" class="credito-saldo">
-          💰 Crédito: <strong>R$ {{ formatarValor(credito.saldo) }}</strong>
+          Crédito: <strong>R$ {{ formatarValor(credito.saldo) }}</strong>
         </span>
         <span v-else class="credito-vazio">Sem crédito adiantado</span>
         <button @click="abrirAdiantado" class="btn-adiantado">+ Pagamento adiantado</button>
@@ -24,7 +24,7 @@
     <!-- Resumo: tipo de pacote / dia da semana / cachorro -->
     <div class="resumo-card" v-if="resumoLinhas.length">
       <div v-for="linha in resumoLinhas" :key="linha.pet_nome" class="resumo-linha">
-        <strong>{{ linha.tipo_plano_label }}</strong> · {{ linha.dia_semana_label }} — 🐾 {{ linha.pet_nome }}
+        <strong>{{ linha.tipo_plano_label }}</strong> · {{ linha.dia_semana_label }} — {{ linha.pet_nome }}
       </div>
     </div>
 
@@ -37,7 +37,7 @@
         </p>
 
         <div v-if="totalEmAberto > 0" class="aviso-pendencia">
-          ⚠️ Este cliente tem <strong>R$ {{ formatarValor(totalEmAberto) }}</strong> em aberto.
+          Este cliente tem <strong>R$ {{ formatarValor(totalEmAberto) }}</strong> em aberto.
           Confira se não é o pagamento de um pacote antigo.
         </div>
 
@@ -72,7 +72,7 @@
             {{ bloco.mesLabel }} <span class="bloco-ano">{{ bloco.anoLabel }}</span>
           </div>
           <div class="bloco-pacote-info">
-            🐾 {{ bloco.pacote.pet_nome }} · {{ tipoPlanoLabel(bloco.pacote.tipo_plano) }} · {{ formatarDiaSemana(bloco.pacote.dia_da_semana) }}
+            {{ bloco.pacote.pet_nome }} · {{ tipoPlanoLabel(bloco.pacote.tipo_plano) }} · {{ formatarDiaSemana(bloco.pacote.dia_da_semana) }}
             <router-link :to="`/pacotes/${bloco.pacote.id}`" class="link-detalhes">Ver detalhes completos →</router-link>
           </div>
         </div>

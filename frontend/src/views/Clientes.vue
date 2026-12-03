@@ -12,7 +12,7 @@
         v-model="busca"
         id="busca-clientes"
         type="text"
-        placeholder="🔍  Buscar por nome do cliente ou pet..."
+        placeholder="Buscar por nome do cliente ou pet..."
         aria-label="Buscar por nome do cliente ou pet"
         class="search-input"
       />
@@ -24,17 +24,17 @@
           <div>
             <h3 class="cliente-nome cliente-nome-link" @click="verDetalhesCliente(cliente)" title="Ver pacotes deste cliente">{{ cliente.nome }}</h3>
             <div class="cliente-info">
-              <span v-if="cliente.whatsapp">💬 {{ cliente.whatsapp }}</span>
-              <span v-if="cliente.endereco">📍 {{ cliente.endereco }}</span>
+              <span v-if="cliente.whatsapp">{{ cliente.whatsapp }}</span>
+              <span v-if="cliente.endereco">{{ cliente.endereco }}</span>
               <span class="comanda-badge" :class="cliente.envio_comanda">
-                {{ cliente.envio_comanda === 'whatsapp' ? '💬 Comanda por WhatsApp' : '🖨️ Comanda impressa' }}
+                {{ cliente.envio_comanda === 'whatsapp' ? 'Comanda por WhatsApp' : 'Comanda impressa' }}
               </span>
             </div>
           </div>
           <div class="cliente-actions">
-            <button @click="editarCliente(cliente)" class="btn btn-ghost btn-sm">✏️ Editar</button>
+            <button @click="editarCliente(cliente)" class="btn btn-ghost btn-sm">Editar</button>
             <button @click="adicionarCachorro(cliente)" class="btn btn-dourado btn-sm">+ Pet</button>
-            <button @click="confirmarExclusao(cliente)" class="btn btn-danger btn-sm">🗑️</button>
+            <button @click="confirmarExclusao(cliente)" class="btn btn-danger btn-sm" title="Excluir" aria-label="Excluir"><svg class="icone-btn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button>
           </div>
         </div>
 
@@ -43,13 +43,13 @@
           <div v-for="dog in cliente.cachorros" :key="dog.id" class="cachorro-item">
             <div class="dog-header">
               <div class="dog-left">
-                <span class="dog-nome">🐾 {{ dog.nome }}</span>
+                <span class="dog-nome">{{ dog.nome }}</span>
                 <span class="dog-info">{{ dog.raca }} · {{ rotuloPorte(dog.porte) }}</span>
               </div>
               <div class="dog-actions">
                 <button @click="editarCachorro(cliente, dog)" class="btn btn-ghost btn-sm">Editar</button>
-                <button @click="verPacotesCachorro(dog)" class="btn btn-verde btn-sm">📦 Pacotes</button>
-                <button @click="confirmarExclusaoCachorro(cliente.id, dog)" class="btn btn-danger btn-sm">🗑️</button>
+                <button @click="verPacotesCachorro(dog)" class="btn btn-verde btn-sm">Pacotes</button>
+                <button @click="confirmarExclusaoCachorro(cliente.id, dog)" class="btn btn-danger btn-sm" title="Excluir" aria-label="Excluir"><svg class="icone-btn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button>
               </div>
             </div>
             <span v-if="dog.observacoes" class="dog-obs">{{ dog.observacoes }}</span>
@@ -81,11 +81,11 @@
           <div class="form-group">
             <label for="cliente-envio-comanda">Recebe comanda (pacote fechado) por</label>
             <select id="cliente-envio-comanda" v-model="formCliente.envio_comanda">
-              <option value="impresso">🖨️ Impresso</option>
-              <option value="whatsapp">💬 WhatsApp</option>
+              <option value="impresso">Impresso</option>
+              <option value="whatsapp">WhatsApp</option>
             </select>
           </div>
-          <p v-if="erroForm" class="form-erro" role="alert">⚠️ {{ erroForm }}</p>
+          <p v-if="erroForm" class="form-erro" role="alert">{{ erroForm }}</p>
           <div class="form-actions">
             <button type="button" @click="showNovoCliente = false" class="btn btn-cancelar">Cancelar</button>
             <button type="submit" class="btn btn-primario">Salvar</button>
@@ -120,7 +120,7 @@
             <label for="pet-obs">Observações</label>
             <textarea id="pet-obs" v-model="formCachorro.observacoes" rows="3"></textarea>
           </div>
-          <p v-if="erroForm" class="form-erro" role="alert">⚠️ {{ erroForm }}</p>
+          <p v-if="erroForm" class="form-erro" role="alert">{{ erroForm }}</p>
           <div class="form-actions">
             <button type="button" @click="showNovoCachorro = false" class="btn btn-cancelar">Cancelar</button>
             <button type="submit" class="btn btn-primario">Salvar</button>
@@ -253,6 +253,8 @@ onMounted(() => { clientesStore.fetchClientes() })
 </script>
 
 <style scoped>
+.icone-btn { width: 15px; height: 15px; display: block; }
+.btn-danger { display: inline-flex; align-items: center; justify-content: center; }
 .form-erro { background: #fdecea; color: #a12622; border-radius: 8px; padding: 8px 12px; margin: 0 0 12px; font-weight: 600; font-size: 0.9rem; }
 .clientes-view {
   --marrom:        #3b2a1a;
