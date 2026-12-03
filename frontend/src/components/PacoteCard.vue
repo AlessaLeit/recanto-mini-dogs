@@ -3,7 +3,7 @@
     <div class="card-header">
       <div class="card-header-titles">
         <h3 class="cliente-pet-label">{{ nomeClientePet }}</h3>
-        <p class="plano-label">{{ tipoPlanoLabel }}</p>
+        <p class="plano-label">{{ tipoPlanoLabel }} · {{ pacote.turno === 'tarde' ? 'Tarde' : 'Manhã' }}</p>
       </div>
       <span class="badge" :class="statusClass">{{ statusPagamento }}</span>
     </div>

@@ -84,6 +84,9 @@ class Pacote(Base):
         nullable=False,
     )
 
+    # Período do dia em que o cachorro vem: "manha" ou "tarde" (os banhos do pacote nascem com ele)
+    turno: Mapped[str] = mapped_column(String(10), default="manha", server_default="manha", nullable=False)
+
     # Indica se o ciclo de banhos do mês foi encerrado manualmente
     fechado: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     

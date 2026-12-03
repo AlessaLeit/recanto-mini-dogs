@@ -161,6 +161,7 @@ def criar_pacote(pacote_criar: schemas.PacoteCreate, db: Session = Depends(get_d
 
             pacote_id=db_pacote.id,
             data_banho=d,
+            turno=db_pacote.turno,
             status_presenca="pendente",
             extras={},
         )
@@ -225,6 +226,12 @@ def atualizar_pacote(pacote_id: int, pacote_atualizar: schemas.PacoteUpdate, db:
         update_data['valores_cachorros'] = {str(k): v for k, v in valores.items()}
     for field, value in update_data.items():
         setattr(pacote, field, value)
+
+    # Mudou o período do pacote: os banhos que ainda não aconteceram acompanham
+    if 'turno' in update_data and update_data['turno']:
+        for ag in pacote.agendamentos:
+            if ag.status_presenca.value == "pendente":
+                ag.turno = update_data['turno']
 
     if cachorros_adicionais_ids is not None:
         ids_unicos = {i for i in cachorros_adicionais_ids if i != pacote.cachorro_id}
@@ -470,6 +477,7 @@ def adicionar_agendamento_extra(
     db_ag = models.Agendamento(
         pacote_id=pacote_id,
         data_banho=date.fromisoformat(data_banho),
+        turno=pacote.turno or "manha",
         status_presenca="pendente"
     )
     db.add(db_ag)

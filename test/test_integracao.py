@@ -296,3 +296,64 @@ def test_ct11_status_do_dia_aplica_a_todos_os_pets():
     assert up.status_code == 200, up.text
     assert up.json()["presencas"] == {str(dog1): "concluido", str(dog2): "concluido"}
     assert up.json()["valor_banho_dia"] == 80.0
+
+
+# --- Pacote: período (manhã/tarde) e tratamento dos dados do novo pacote ---
+
+def _novo_cachorro_para_pacote(nome="Rex"):
+    c = client.post("/api/v1/clientes/", json={"nome": "Dono Teste"}).json()
+    d = client.post(f"/api/v1/clientes/{c['id']}/cachorros", json={"nome": nome, "porte": "medio"})
+    if d.status_code not in (200, 201):
+        d = client.post("/api/v1/cachorros/", json={"cliente_id": c["id"], "nome": nome, "porte": "medio"})
+    return d.json()["id"]
+
+
+def test_pacote_turno_padrao_manha_e_agendamentos_herdam():
+    cid = _novo_cachorro_para_pacote()
+    r = client.post("/api/v1/pacotes/", json={
+        "cachorro_id": cid, "tipo_plano": "semanal", "dia_da_semana": "terca",
+        "valor_banho_base": 80, "valor_cobrado": 320,
+    })
+    assert r.status_code == 201, r.text
+    body = r.json()
+    assert body["turno"] == "manha"
+    assert body["agendamentos"] and all(a["turno"] == "manha" for a in body["agendamentos"])
+
+
+def test_pacote_turno_tarde_e_tratamento_de_dados():
+    cid = _novo_cachorro_para_pacote("Mel")
+    r = client.post("/api/v1/pacotes/", json={
+        "cachorro_id": cid, "cachorros_adicionais_ids": [cid, cid],
+        "tipo_plano": "quinzenal", "dia_da_semana": "Terça-feira", "turno": "TARDE",
+        "valor_banho_base": 70.456, "valor_transporte": None, "valor_cobrado": 140.999,
+    })
+    assert r.status_code == 201, r.text
+    body = r.json()
+    assert body["turno"] == "tarde"
+    assert body["dia_da_semana"] == "terca"
+    assert body["valor_banho_base"] == 70.46
+    assert body["valor_cobrado"] == 141.0
+    assert body["valor_transporte"] == 0.0
+    assert all(a["turno"] == "tarde" for a in body["agendamentos"])
+
+
+def test_pacote_recusa_valores_invalidos_e_turno_invalido():
+    cid = _novo_cachorro_para_pacote("Thor")
+    base = {"cachorro_id": cid, "tipo_plano": "mensal", "dia_da_semana": "quarta",
+            "valor_banho_base": 50, "valor_cobrado": 50}
+    assert client.post("/api/v1/pacotes/", json={**base, "turno": "noite"}).status_code == 422
+    assert client.post("/api/v1/pacotes/", json={**base, "valor_transporte": -5}).status_code == 422
+    assert client.post("/api/v1/pacotes/", json={**base, "valor_cobrado": 0}).status_code == 422
+    assert client.post("/api/v1/pacotes/", json={**base, "valor_banho_base": 99999999}).status_code == 422
+
+
+def test_pacote_atualizar_turno_move_banhos_pendentes():
+    cid = _novo_cachorro_para_pacote("Lua")
+    p = client.post("/api/v1/pacotes/", json={
+        "cachorro_id": cid, "tipo_plano": "semanal", "dia_da_semana": "sexta",
+        "valor_banho_base": 80, "valor_cobrado": 320}).json()
+    r = client.put(f"/api/v1/pacotes/{p['id']}", json={"turno": "tarde"})
+    assert r.status_code == 200, r.text
+    assert r.json()["turno"] == "tarde"
+    ags = client.get(f"/api/v1/pacotes/{p['id']}/agendamentos").json()
+    assert ags and all(a["turno"] == "tarde" for a in ags)

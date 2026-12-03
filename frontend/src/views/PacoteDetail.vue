@@ -24,7 +24,7 @@
       <div class="info-card clickable" @click="abrirEditarPacote" title="Clique para editar dia">
         <span class="info-label">Dia da Semana</span>
         <span class="info-value">{{ formatarDiaSemana(pacote?.dia_da_semana) }}</span>
-        <span class="info-sub">Datas geradas automaticamente</span>
+        <span class="info-sub">{{ pacote?.turno === 'tarde' ? 'Tarde' : 'Manhã' }} · datas geradas automaticamente</span>
       </div>
 
       <div class="info-card clickable" @click="abrirEditarPacote" title="Clique para editar valores">
@@ -256,6 +256,13 @@
               <option value="quinta">Quinta-feira</option>
               <option value="sexta">Sexta-feira</option>
               <option value="sabado">Sábado</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="pacote-turno">Período</label>
+            <select id="pacote-turno" v-model="formPacote.turno">
+              <option value="manha">Manhã</option>
+              <option value="tarde">Tarde</option>
             </select>
           </div>
         </div>
@@ -491,7 +498,7 @@ const agExtras = ref(null)
 // presencas: status por cachorro (id -> pendente/concluido/faltou) usado em
 // pacotes multi-cachorro, onde um pet pode faltar e o outro não no mesmo dia.
 const formExtras = ref({ info: '', valor_extra: 0, status_presenca: 'pendente', presencas: {} })
-const formPacote = ref({ tipo_plano: '', dia_da_semana: '', valor_banho_base: 0, valor_cobrado: 0, valor_transporte: 0 });
+const formPacote = ref({ tipo_plano: '', dia_da_semana: '', turno: 'manha', valor_banho_base: 0, valor_cobrado: 0, valor_transporte: 0 });
 // Valor do banho por cachorro adicional (pacotes multi-cachorro), keyed por id do cachorro.
 const formValoresCachorros = reactive({})
 const formPagamento = ref({ valor_pago: 0, data_pagamento: '', tipo_pagamento: 'pix', fechar_pacote: false, observacao: '' });
@@ -715,6 +722,7 @@ function abrirEditarPacote() {
   formPacote.value = {
     tipo_plano: pacote.value.tipo_plano,
     dia_da_semana: pacote.value.dia_da_semana,
+    turno: pacote.value.turno || 'manha',
     valor_banho_base: pacote.value.valor_banho_base,
     valor_cobrado: pacote.value.valor_cobrado,
     valor_transporte: pacote.value.valor_transporte || 0

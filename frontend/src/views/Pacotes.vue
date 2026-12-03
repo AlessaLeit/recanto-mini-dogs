@@ -158,6 +158,13 @@
             </select>
           </div>
           <div class="form-group">
+            <label for="novo-turno">Período em que o cachorro vem</label>
+            <select id="novo-turno" v-model="novoPacote.turno" required>
+              <option value="manha">Manhã</option>
+              <option value="tarde">Tarde</option>
+            </select>
+          </div>
+          <div class="form-group">
             <label for="novo-valor-base">Valor Base do Banho (R$)</label>
             <input id="novo-valor-base" v-model.number="novoPacote.valor_banho_base" type="number" step="0.01" @input="calcularSugeridoNovo" required />
           </div>
@@ -401,7 +408,7 @@ async function criarPacote() {
     await pacotesStore.criarPacote({ ...novoPacote.value, valores_adicionais: valoresAdicionaisValidos })
     showNovoPacote.value = false
     // Resetar formulário
-    novoPacote.value = { cachorro_id: null, cachorros_adicionais_ids: [], tipo_plano: 'semanal', dia_da_semana: 'terca', valor_banho_base: 0, valor_transporte: 0, valor_cobrado: 0 }
+    novoPacote.value = { cachorro_id: null, cachorros_adicionais_ids: [], tipo_plano: 'semanal', dia_da_semana: 'terca', turno: 'manha', valor_banho_base: 0, valor_transporte: 0, valor_cobrado: 0 }
     limparValoresAdicionais()
     buscaCachorroNovo.value = ''
   } catch (err) { alert('Erro ao criar pacote: ' + (err.response?.data?.detail || err.message || err)) }

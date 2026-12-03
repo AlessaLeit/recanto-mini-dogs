@@ -304,6 +304,7 @@ class PacoteService:
             cachorro_id=pacote_fechado.cachorro_id,
             tipo_plano=pacote_fechado.tipo_plano,
             dia_da_semana=pacote_fechado.dia_da_semana,
+            turno=pacote_fechado.turno or "manha",
             valor_banho_base=pacote_fechado.valor_banho_base,
             valor_cobrado=valor_cobrado,
             valor_transporte=pacote_fechado.valor_transporte or 0.0,
@@ -321,6 +322,7 @@ class PacoteService:
             self.db.add(Agendamento(
                 pacote_id=novo_pacote.id,
                 data_banho=d,
+                turno=novo_pacote.turno,
                 status_presenca="pendente",
                 extras={},
             ))

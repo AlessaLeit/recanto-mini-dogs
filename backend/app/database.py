@@ -122,7 +122,7 @@ def ensure_schema_upgrades() -> None:
         ],
         "cachorros": [("criado_em", "TIMESTAMP DEFAULT CURRENT_TIMESTAMP")],
         "pagamentos": [("observacao", "TEXT")],
-        "pacotes": [("valores_cachorros", "JSON")],
+        "pacotes": [("valores_cachorros", "JSON"), ("turno", "VARCHAR(10) DEFAULT 'manha'")],
         "clientes": [
             ("whatsapp", "VARCHAR(20)"),
             ("envio_comanda", "VARCHAR(20) DEFAULT 'impresso'"),
