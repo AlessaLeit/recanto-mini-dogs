@@ -3,7 +3,10 @@
     <div class="page-header">
       <div>
         <h1 class="page-title" v-if="cachorroId">Pacotes de {{ cachorroSelecionado?.nome || 'Cachorro' }}</h1>
-        <h1 class="page-title" v-else>Gerenciamento de Pacotes</h1>
+        <h1 class="page-title" v-else>
+          Gerenciamento de Pacotes
+          <span v-if="faixaPeriodo" class="periodo-rotulo">{{ rotuloPeriodo }}</span>
+        </h1>
       </div>
       <div class="header-btns">
         <button @click="abrirNovoPacote" class="btn btn-primario" v-if="!cachorroId || (cachorroId && cachorros.length)">
@@ -42,7 +45,6 @@
         aria-label="Data de referência do período"
         @change="garantirDataReferencia"
       />
-      <span v-if="filtroPeriodo !== 'todos'" class="periodo-rotulo">{{ rotuloPeriodo }}</span>
       <select v-model="filtroStatus" class="filter-select" aria-label="Filtrar por status do pacote">
         <option value="ativos">Pacotes Ativos</option>
         <option value="inativos">Pacotes Inativos</option>
@@ -452,7 +454,7 @@ onMounted(async () => {
 }
 .filter-select:focus { border-color: var(--dourado); outline: none; }
 .filter-data { cursor: text; }
-.periodo-rotulo { align-self: center; font-size: 0.85rem; font-weight: 700; color: var(--marrom-medio); }
+.periodo-rotulo { font-size: 0.85rem; font-weight: 600; color: var(--text-muted, #7a6251); margin-left: 0.6rem; white-space: nowrap; }
 
 .search-box {
   position: relative;
