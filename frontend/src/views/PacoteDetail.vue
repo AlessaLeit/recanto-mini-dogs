@@ -32,12 +32,12 @@
       </div>
 
       <div class="info-card clickable" @click="abrirEditarPacote" title="Clique para editar valores">
-        <span class="info-label">Valor Base do Banho</span>
+        <span class="info-label">Valor Banho</span>
         <span class="info-value">R$ {{ formatarValor(pacote?.valor_banho_base || 0) }}</span>
       </div>
 
       <div class="info-card clickable" @click="abrirEditarPacote" title="Clique para editar valores">
-        <span class="info-label">Valor Cobrado (Pacote)</span>
+        <span class="info-label">Valor Pacote</span>
         <span class="info-value">R$ {{ formatarValor(pacote?.valor_cobrado) }}</span>
       </div>
 
@@ -59,7 +59,7 @@
       </div>
 
       <div class="info-card">
-        <span class="info-label">Qtd. Agendamentos</span>
+        <span class="info-label">Qtd Banhos</span>
         <span class="info-value">{{ pacote?.total_agendamentos || 0 }}</span>
       </div>
     </div>
@@ -967,15 +967,20 @@ onMounted(carregarPacote)
 /* ── INFO CARDS ── */
 .info-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 1rem;
+  /* Os 8 indicadores cabem numa linha só em telas largas; em telas menores
+     quebram em mais linhas automaticamente. */
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 0.5rem;
   margin-bottom: 1.5rem;
+}
+@media (max-width: 1100px) {
+  .info-cards { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
 }
 
 .info-card {
   background: var(--white);
   border-radius: var(--radius);
-  padding: 1.2rem 1.1rem;
+  padding: 0.9rem 0.65rem;
   box-shadow: var(--shadow);
   display: flex;
   flex-direction: column;
@@ -998,20 +1003,22 @@ onMounted(carregarPacote)
 }
 
 .info-label {
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   font-weight: 800;
   color: var(--text-muted);
   text-transform: uppercase;
-  letter-spacing: 0.6px;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
 }
 .info-value {
-  font-size: 1.2rem;
+  font-size: 1.02rem;
   font-weight: 800;
   color: var(--marrom);
   line-height: 1.2;
 }
 .info-sub {
-  font-size: 0.78rem;
+  font-size: 0.72rem;
+  white-space: nowrap;
   color: var(--text-muted);
   margin-top: 2px;
 }
