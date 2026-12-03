@@ -378,3 +378,32 @@ def test_agendamento_do_pacote_permite_editar_turno_individual():
 
     # turno inválido é recusado
     assert client.put(f"/api/v1/agendamentos/{ags[0]['id']}", json={"turno": "noite"}).status_code == 422
+
+
+def test_fechar_pacote_exige_todos_os_banhos_resolvidos():
+    cid = _novo_cachorro_para_pacote("Nina")
+    p = client.post("/api/v1/pacotes/", json={
+        "cachorro_id": cid, "tipo_plano": "quinzenal", "dia_da_semana": "terca",
+        "valor_banho_base": 60, "valor_cobrado": 120}).json()
+    ags = client.get(f"/api/v1/pacotes/{p['id']}/agendamentos").json()
+    assert len(ags) >= 2
+
+    # Tudo pendente: não fecha
+    r = client.patch(f"/api/v1/pacotes/{p['id']}/fechar")
+    assert r.status_code == 400 and "pendente" in r.json()["detail"]
+
+    # Fechar junto com o pagamento segue a mesma regra e não grava o pagamento
+    r = client.patch(f"/api/v1/pacotes/{p['id']}/pagar", json={
+        "valor_pago": 120, "data_pagamento": "2026-12-03", "tipo_pagamento": "pix", "fechar_pacote": True})
+    assert r.status_code == 400, r.text
+    det = client.get(f"/api/v1/pacotes/{p['id']}").json()
+    assert det["fechado"] is False and not det.get("valor_pago")
+
+    # Resolve só um: ainda há pendente
+    client.put(f"/api/v1/agendamentos/{ags[0]['id']}", json={"status_presenca": "concluido"})
+    assert client.patch(f"/api/v1/pacotes/{p['id']}/fechar").status_code == 400
+
+    # Resolve o último (faltou também vale): fecha automaticamente
+    for ag in ags[1:]:
+        client.put(f"/api/v1/agendamentos/{ag['id']}", json={"status_presenca": "faltou"})
+    assert client.get(f"/api/v1/pacotes/{p['id']}").json()["fechado"] is True

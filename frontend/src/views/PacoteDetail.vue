@@ -205,7 +205,12 @@
           <button v-if="pacote?.status_pagamento !== 'pago'" @click="abrirPagamento()" class="btn btn-primario" style="margin-left: 0.5rem;">💰 Registrar Pagamento</button>
         </div>
       </div>
-      
+      <p class="aviso-fechar" v-if="!pacote?.fechado && qtdPendentes > 0">
+        🔒 Para fechar o pacote,
+        {{ qtdPendentes === 1 ? 'marque o banho pendente' : `marque os ${qtdPendentes} banhos pendentes` }}
+        como concluído ou faltou.
+      </p>
+
     <!-- ── MODAL: Editar Data ── -->
     <div class="modal" v-if="showEditData">
       <div class="modal-overlay" @click="showEditData = false"></div>
@@ -580,6 +585,8 @@ const cachorrosAdicionaisPacote = computed(() =>
 
 // Só permite fechar o pacote quando todos os banhos do ciclo já foram
 // resolvidos (concluído ou faltou — nenhum pendente).
+const qtdPendentes = computed(() => agendamentos.value.filter(ag => ag.status_presenca === 'pendente').length)
+
 const todosBanhosResolvidos = computed(() =>
   agendamentos.value.length > 0 && agendamentos.value.every(ag => ag.status_presenca !== 'pendente')
 )
@@ -1043,6 +1050,10 @@ onMounted(carregarPacote)
   padding: 0.6rem 0.9rem;
 }
 
+.aviso-fechar {
+  margin: 0.8rem 0 0; text-align: right;
+  font-size: 0.85rem; font-weight: 600; color: var(--text-muted);
+}
 .footer-danger-zone {
   margin-top: 2rem;
   padding-top: 1.5rem;

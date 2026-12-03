@@ -159,6 +159,18 @@ class PacoteService:
         if not pacote:
             raise HTTPException(status_code=404, detail="Pacote não encontrado")
 
+        # Fechar junto com o pagamento segue a mesma regra de "Fechar Pacote":
+        # só com todos os banhos resolvidos. Validado antes de gravar qualquer
+        # coisa, para não registrar o pagamento e depois recusar o fechamento.
+        if fechar_pacote:
+            pendentes = [ag for ag in pacote.agendamentos if ag.status_presenca == "pendente"]
+            if pendentes:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Ainda há {len(pendentes)} banho(s) pendente(s). "
+                           f"Marque todos como concluído ou faltou antes de fechar o pacote."
+                )
+
         # Import local para evitar circularidade se necessário
         from app.models.pacote import Pagamento, TipoPagamento
         from app.services import credito_service
