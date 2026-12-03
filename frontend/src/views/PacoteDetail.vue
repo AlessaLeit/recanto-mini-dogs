@@ -23,7 +23,7 @@
 
       <div class="info-card clickable" @click="abrirEditarPacote" title="Clique para editar dia">
         <span class="info-label">Dia da Semana</span>
-        <span class="info-value">{{ formatarDiaSemana(pacote?.dia_da_semana) }}</span>
+        <span class="info-value">{{ formatarDiaSemana(pacote?.dia_da_semana).toUpperCase() }}</span>
       </div>
 
       <div class="info-card clickable" @click="abrirEditarPacote" title="Clique para editar o período">
