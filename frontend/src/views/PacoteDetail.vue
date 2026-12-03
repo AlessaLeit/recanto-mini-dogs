@@ -967,20 +967,19 @@ onMounted(carregarPacote)
 /* ── INFO CARDS ── */
 .info-cards {
   display: grid;
-  /* Os 8 indicadores cabem numa linha só em telas largas; em telas menores
-     quebram em mais linhas automaticamente. */
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: 0.5rem;
+  /* 8 indicadores em 2 linhas de 4; em telas bem pequenas, 2 por linha. */
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
   margin-bottom: 1.5rem;
 }
-@media (max-width: 1100px) {
-  .info-cards { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+@media (max-width: 700px) {
+  .info-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 .info-card {
   background: var(--white);
   border-radius: var(--radius);
-  padding: 0.9rem 0.65rem;
+  padding: 1.1rem 1rem;
   box-shadow: var(--shadow);
   display: flex;
   flex-direction: column;
@@ -1003,21 +1002,21 @@ onMounted(carregarPacote)
 }
 
 .info-label {
-  font-size: 0.68rem;
+  font-size: 0.72rem;
   font-weight: 800;
   color: var(--text-muted);
   text-transform: uppercase;
-  letter-spacing: 0.3px;
+  letter-spacing: 0.6px;
   white-space: nowrap;
 }
 .info-value {
-  font-size: 1.02rem;
+  font-size: 1.3rem;
   font-weight: 800;
   color: var(--marrom);
   line-height: 1.2;
 }
 .info-sub {
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   white-space: nowrap;
   color: var(--text-muted);
   margin-top: 2px;
