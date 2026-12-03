@@ -181,7 +181,7 @@
 
       <!-- Seção de Exclusão: Movida para o final do card de agendamentos -->
       <div class="footer-danger-zone">
-        <button @click="confirmarDeletarPacote" class="btn btn-perigo" title="Excluir este pacote">🗑️ Excluir Pacote</button>
+        <button @click="confirmarDeletarPacote" class="btn btn-perigo" title="Excluir este pacote">Excluir Pacote</button>
         <div class="footer-actions">
           <button
             v-if="pacote?.cliente_envio_comanda === 'whatsapp'"
@@ -199,7 +199,7 @@
             style="border-color: var(--dourado); color: var(--marrom); margin-left: 0.5rem;"
             :disabled="fechandoPacote"
           >
-            {{ fechandoPacote ? 'Fechando...' : '🔒 Fechar Pacote' }}
+            {{ fechandoPacote ? 'Fechando...' : 'Fechar Pacote' }}
           </button>
           <button v-if="pacote?.status_pagamento !== 'pago'" @click="abrirPagamento()" class="btn btn-primario" style="margin-left: 0.5rem;">💰 Registrar Pagamento</button>
         </div>
