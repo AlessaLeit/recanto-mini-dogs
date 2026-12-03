@@ -131,7 +131,7 @@
         </tbody>
         <tfoot>
           <tr class="total-row">
-            <td colspan="4" style="text-align:right"><strong>Total do Pacote (Banhos + Extras):</strong></td>
+            <td colspan="4" style="text-align:right"><strong>Total do Pacote:</strong></td>
             <td colspan="3"><strong>R$ {{ formatarValor(totalPacote) }}</strong></td>
           </tr>
         </tfoot>
