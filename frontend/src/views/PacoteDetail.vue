@@ -29,7 +29,7 @@
 
       <div class="info-card clickable" @click="abrirEditarPacote" title="Clique para editar o período">
         <span class="info-label">Período</span>
-        <span class="info-value">{{ pacote?.turno === 'tarde' ? '🌇 TARDE' : '🌅 MANHÃ' }}</span>
+        <span class="info-value">{{ pacote?.turno === 'tarde' ? 'TARDE' : 'MANHÃ' }}</span>
         <span class="info-sub">Clique para alterar</span>
       </div>
 
@@ -76,9 +76,9 @@
         + Adicionar Banho Extra
       </button>
       <div v-else class="pacote-fechado-aviso">
-        🔒 Pacote fechado — os banhos não podem ser alterados.
+        Pacote fechado — os banhos não podem ser alterados.
         <button @click="reabrirPacoteAction" class="btn btn-ghost" :disabled="reabrindoPacote">
-          {{ reabrindoPacote ? 'Reabrindo...' : '🔓 Reabrir Pacote' }}
+          {{ reabrindoPacote ? 'Reabrindo...' : 'Reabrir Pacote' }}
         </button>
       </div>
     </div>
@@ -129,8 +129,8 @@
             <td v-if="!pacote?.fechado">
               <div class="acoes">
                 <button @click="abrirEditarExtras(ag)" class="btn-acao btn-acao-verde" title="Adicionar Item Extra">+</button>
-                <button @click="abrirEditarData(ag)" class="btn-acao btn-acao-ghost" title="Editar data">📅</button>
-                <button @click="confirmarRemover(ag)" class="btn-acao btn-acao-perigo" title="Remover">🗑️</button>
+                <button @click="abrirEditarData(ag)" class="btn-acao btn-acao-ghost" title="Editar data">Data</button>
+                <button @click="confirmarRemover(ag)" class="btn-acao btn-acao-perigo" title="Remover">Remover</button>
               </div>
             </td>
           </tr>
@@ -169,8 +169,8 @@
             <td class="col-observacao">{{ pg.observacao || '-' }}</td>
             <td>
               <div class="acoes">
-                <button @click="abrirEditarPagamento(pg)" class="btn-acao btn-acao-ghost" title="Editar pagamento">✏️</button>
-                <button @click="confirmarRemoverPagamento(pg)" class="btn-acao btn-acao-perigo" title="Excluir pagamento">✕</button>
+                <button @click="abrirEditarPagamento(pg)" class="btn-acao btn-acao-ghost" title="Editar pagamento">Editar</button>
+                <button @click="confirmarRemoverPagamento(pg)" class="btn-acao btn-acao-perigo" title="Excluir pagamento">Excluir</button>
               </div>
             </td>
           </tr>
@@ -190,7 +190,7 @@
             style="border-color: var(--verde); color: var(--verde);"
             :disabled="enviandoComanda"
           >
-            {{ enviandoComanda ? 'Enviando...' : '💬 Enviar Comanda' }}
+            {{ enviandoComanda ? 'Enviando...' : 'Enviar Comanda' }}
           </button>
           <button
             v-if="!pacote?.fechado && todosBanhosResolvidos"
@@ -201,7 +201,7 @@
           >
             {{ fechandoPacote ? 'Fechando...' : 'Fechar Pacote' }}
           </button>
-          <button v-if="pacote?.status_pagamento !== 'pago'" @click="abrirPagamento()" class="btn btn-primario" style="margin-left: 0.5rem;">💰 Registrar Pagamento</button>
+          <button v-if="pacote?.status_pagamento !== 'pago'" @click="abrirPagamento()" class="btn btn-primario" style="margin-left: 0.5rem;">Registrar Pagamento</button>
         </div>
       </div>
 
@@ -211,7 +211,7 @@
       <div class="modal-content">
         <div class="modal-header">
           <h3>Editar Data</h3>
-          <p class="modal-sub">🐶 {{ pacote?.pet_nome }}</p>
+          <p class="modal-sub">{{ pacote?.pet_nome }}</p>
         </div>
         <p class="modal-info">Agendamento atual: <strong>{{ formatarData(agEditando?.data_banho) }}</strong></p>
         <div class="form-group">
@@ -230,7 +230,7 @@
       <div class="modal-overlay" @click="showConfirmDeletePacote = false"></div>
       <div class="modal-content">
         <div class="modal-header modal-header-danger">
-          <h3>⚠️ Confirmar Exclusão</h3>
+          <h3>Confirmar Exclusão</h3>
         </div>
         <p class="modal-info">Tem certeza que deseja excluir o pacote de <strong>{{ pacote?.pet_nome }}</strong>?</p>
         <p class="warning-text">Isso desativará o pacote e removerá todos os agendamentos pendentes. Esta ação não pode ser desfeita.</p>
@@ -247,7 +247,7 @@
       <div class="modal-content modal-wide">
         <div class="modal-header">
           <h3>Configurações do Pacote</h3>
-          <p class="modal-sub">⚙️ {{ pacote?.pet_nome }}</p>
+          <p class="modal-sub">{{ pacote?.pet_nome }}</p>
         </div>
 
         <div class="grid-form">
@@ -329,22 +329,22 @@
       <div class="modal-content">
         <div class="modal-header">
           <h3>Editar Agendamento</h3>
-          <p class="modal-sub">✨ {{ pacote?.pet_nome }}</p>
+          <p class="modal-sub">{{ pacote?.pet_nome }}</p>
         </div>
         <div class="form-group">
           <label for="edit-turno">Período em que o cachorro veio</label>
           <select id="edit-turno" v-model="formExtras.turno">
-            <option value="manha">🌅 Manhã</option>
-            <option value="tarde">🌇 Tarde</option>
+            <option value="manha">Manhã</option>
+            <option value="tarde">Tarde</option>
           </select>
         </div>
         <!-- Pacote com 1 cachorro: um único status para o dia -->
         <div class="form-group" v-if="qtdCachorros === 1">
           <label for="edit-status">Status de Presença</label>
           <select id="edit-status" v-model="formExtras.status_presenca">
-            <option value="pendente">🟡 PENDENTE</option>
-            <option value="concluido">🟢 CONCLUÍDO</option>
-            <option value="faltou">🔴 FALTOU / CANCELADO</option>
+            <option value="pendente">PENDENTE</option>
+            <option value="concluido">CONCLUÍDO</option>
+            <option value="faltou">FALTOU / CANCELADO</option>
           </select>
         </div>
 
@@ -355,13 +355,13 @@
           <div class="presencas-grid">
             <div class="presenca-pet" v-for="cachorro in cachorrosDoPacote" :key="cachorro.id">
               <div class="presenca-pet-topo">
-                <span class="presenca-pet-nome">🐶 {{ cachorro.nome }}</span>
+                <span class="presenca-pet-nome">{{ cachorro.nome }}</span>
                 <span class="presenca-pet-valor">R$ {{ formatarValor(valorDoCachorro(cachorro.id)) }}</span>
               </div>
               <select :id="'status-pet-' + cachorro.id" v-model="formExtras.presencas[cachorro.id]">
-                <option value="pendente">🟡 PENDENTE</option>
-                <option value="concluido">🟢 CONCLUÍDO</option>
-                <option value="faltou">🔴 FALTOU / CANCELADO</option>
+                <option value="pendente">PENDENTE</option>
+                <option value="concluido">CONCLUÍDO</option>
+                <option value="faltou">FALTOU / CANCELADO</option>
               </select>
             </div>
           </div>
@@ -390,7 +390,7 @@
       <div class="modal-content">
         <div class="modal-header">
           <h3>Banho Extra</h3>
-          <p class="modal-sub">➕ {{ pacote?.pet_nome }}</p>
+          <p class="modal-sub">{{ pacote?.pet_nome }}</p>
         </div>
         <p class="modal-info">Adicione um banho avulso fora do cronograma do plano.</p>
         <div class="form-group">
@@ -410,7 +410,7 @@
       <div class="modal-content">
         <div class="modal-header">
           <h3>{{ pagamentoEditando ? 'Editar Pagamento' : 'Registrar Pagamento' }}</h3>
-          <p class="modal-sub">💰 {{ pacote?.pet_nome }}</p>
+          <p class="modal-sub">{{ pacote?.pet_nome }}</p>
         </div>
         <div class="form-group">
           <label for="pagamento-valor">Valor Pago (R$)</label>
@@ -446,7 +446,7 @@
       <div class="modal-overlay" @click="showConfirmRemovePagamento = false"></div>
       <div class="modal-content">
         <div class="modal-header modal-header-danger">
-          <h3>⚠️ Confirmar Exclusão</h3>
+          <h3>Confirmar Exclusão</h3>
         </div>
         <p class="modal-info">
           Excluir o pagamento de <strong>R$ {{ formatarValor(pagamentoRemovendo?.valor_pago) }}</strong>
@@ -465,7 +465,7 @@
       <div class="modal-overlay" @click="showConfirmRemove = false"></div>
       <div class="modal-content">
         <div class="modal-header modal-header-danger">
-          <h3>⚠️ Confirmar Remoção</h3>
+          <h3>Confirmar Remoção</h3>
         </div>
         <p class="modal-info">Tem certeza que deseja remover o agendamento de <strong>{{ formatarData(agRemovendo?.data_banho) }}</strong>?</p>
         <p class="warning-text">Esta ação não pode ser desfeita.</p>
