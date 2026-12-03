@@ -2,9 +2,29 @@
 Schemas Pydantic v2 para Cliente.
 Inclui exemplos para documentação automática da API.
 """
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict, field_validator
+from app.schemas.tratamento import formatar_nome, formatar_whatsapp, formatar_endereco
 from typing import Literal, Optional, List
 from datetime import datetime
+
+
+class _TratamentoCliente:
+    """Padroniza os dados digitados (ver schemas/tratamento.py)."""
+
+    @field_validator("nome", mode="before", check_fields=False)
+    @classmethod
+    def _tratar_nome(cls, v):
+        return formatar_nome(v, obrigatorio=True) if v is not None else v
+
+    @field_validator("whatsapp", mode="before", check_fields=False)
+    @classmethod
+    def _tratar_whatsapp(cls, v):
+        return formatar_whatsapp(v)
+
+    @field_validator("endereco", mode="before", check_fields=False)
+    @classmethod
+    def _tratar_endereco(cls, v):
+        return formatar_endereco(v)
 
 
 class ClienteBase(BaseModel):
@@ -28,12 +48,12 @@ class ClienteBase(BaseModel):
     )
 
 
-class ClienteCreate(ClienteBase):
+class ClienteCreate(_TratamentoCliente, ClienteBase):
     """Schema para criação de novo cliente"""
     pass
 
 
-class ClienteUpdate(BaseModel):
+class ClienteUpdate(_TratamentoCliente, BaseModel):
     """Schema para atualização parcial (todos os campos opcionais)"""
     nome: Optional[str] = Field(None, min_length=2, max_length=100)
     endereco: Optional[str] = Field(None, max_length=255)

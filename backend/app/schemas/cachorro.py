@@ -1,11 +1,31 @@
 """
 Schemas Pydantic v2 para Cachorro.
 """
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict, field_validator
+from app.schemas.tratamento import formatar_nome, formatar_texto_livre
 from typing import Optional, List, Literal
 from datetime import datetime
 
 EXAMPLE_RACA = "Golden Retriever"
+
+
+class _TratamentoCachorro:
+    """Padroniza os dados digitados (ver schemas/tratamento.py)."""
+
+    @field_validator("nome", mode="before", check_fields=False)
+    @classmethod
+    def _tratar_nome(cls, v):
+        return formatar_nome(v, obrigatorio=True) if v is not None else v
+
+    @field_validator("raca", mode="before", check_fields=False)
+    @classmethod
+    def _tratar_raca(cls, v):
+        return formatar_nome(v, obrigatorio=False)
+
+    @field_validator("observacoes", mode="before", check_fields=False)
+    @classmethod
+    def _tratar_obs(cls, v):
+        return formatar_texto_livre(v)
 
 
 class CachorroBase(BaseModel):
@@ -30,7 +50,7 @@ class CachorroBase(BaseModel):
     )
 
 
-class CachorroCreate(CachorroBase):
+class CachorroCreate(_TratamentoCachorro, CachorroBase):
     """Schema para criar cachorro (requer cliente_id)"""
     cliente_id: int = Field(..., gt=0, description="ID do dono do cachorro")
     
@@ -47,7 +67,7 @@ class CachorroCreate(CachorroBase):
     )
 
 
-class CachorroUpdate(BaseModel):
+class CachorroUpdate(_TratamentoCachorro, BaseModel):
     """Schema para atualização parcial"""
     nome: Optional[str] = Field(None, min_length=1, max_length=100)
     raca: Optional[str] = Field(None, max_length=50)

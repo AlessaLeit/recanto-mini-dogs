@@ -4,7 +4,7 @@
       <div>
         <h1 class="page-title">Clientes e Pets</h1>
       </div>
-      <button @click="showNovoCliente = true" class="btn btn-primario">+ Novo Cliente</button>
+      <button @click="erroForm = ''; showNovoCliente = true" class="btn btn-primario">+ Novo Cliente</button>
     </div>
 
     <div class="search-card">
@@ -44,7 +44,7 @@
             <div class="dog-header">
               <div class="dog-left">
                 <span class="dog-nome">🐾 {{ dog.nome }}</span>
-                <span class="dog-info">{{ dog.raca }} · {{ dog.porte }}</span>
+                <span class="dog-info">{{ dog.raca }} · {{ rotuloPorte(dog.porte) }}</span>
               </div>
               <div class="dog-actions">
                 <button @click="editarCachorro(cliente, dog)" class="btn btn-ghost btn-sm">Editar</button>
@@ -67,11 +67,12 @@
         <form @submit.prevent="salvarCliente">
           <div class="form-group">
             <label for="cliente-nome">Nome *</label>
-            <input id="cliente-nome" v-model="formCliente.nome" required />
+            <input id="cliente-nome" v-model="formCliente.nome" required maxlength="100" autocomplete="off" />
           </div>
           <div class="form-group">
             <label for="cliente-whatsapp">WhatsApp</label>
-            <input id="cliente-whatsapp" v-model="formCliente.whatsapp" placeholder="Ex: (11) 98765-4321" />
+            <input id="cliente-whatsapp" v-model="formCliente.whatsapp" placeholder="Ex: (11) 98765-4321"
+              inputmode="tel" autocomplete="off" maxlength="15" @input="mascararWhatsapp" />
           </div>
           <div class="form-group">
             <label for="cliente-endereco">Endereço</label>
@@ -84,6 +85,7 @@
               <option value="whatsapp">💬 WhatsApp</option>
             </select>
           </div>
+          <p v-if="erroForm" class="form-erro" role="alert">⚠️ {{ erroForm }}</p>
           <div class="form-actions">
             <button type="button" @click="showNovoCliente = false" class="btn btn-cancelar">Cancelar</button>
             <button type="submit" class="btn btn-primario">Salvar</button>
@@ -100,11 +102,11 @@
         <form @submit.prevent="salvarCachorro">
           <div class="form-group">
             <label for="pet-nome">Nome *</label>
-            <input id="pet-nome" v-model="formCachorro.nome" required />
+            <input id="pet-nome" v-model="formCachorro.nome" required maxlength="100" autocomplete="off" />
           </div>
           <div class="form-group">
             <label for="pet-raca">Raça</label>
-            <input id="pet-raca" v-model="formCachorro.raca" />
+            <input id="pet-raca" v-model="formCachorro.raca" maxlength="50" autocomplete="off" />
           </div>
           <div class="form-group">
             <label for="pet-porte">Porte *</label>
@@ -118,6 +120,7 @@
             <label for="pet-obs">Observações</label>
             <textarea id="pet-obs" v-model="formCachorro.observacoes" rows="3"></textarea>
           </div>
+          <p v-if="erroForm" class="form-erro" role="alert">⚠️ {{ erroForm }}</p>
           <div class="form-actions">
             <button type="button" @click="showNovoCachorro = false" class="btn btn-cancelar">Cancelar</button>
             <button type="submit" class="btn btn-primario">Salvar</button>
@@ -144,6 +147,31 @@ const editandoDog = ref(false)
 const clienteAtual = ref(null)
 const dogAtual = ref(null)
 
+const erroForm = ref('')
+const rotuloPorte = (p) => ({ pequeno: 'Pequeno', medio: 'Médio', grande: 'Grande' }[p] || p)
+
+// Máscara enquanto digita: 11987654321 -> (11) 98765-4321
+function mascararWhatsapp() {
+  const d = (formCliente.value.whatsapp || '').replace(/\D/g, '').slice(0, 11)
+  let t = d
+  if (d.length > 10) t = `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`
+  else if (d.length > 6) t = `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`
+  else if (d.length > 2) t = `(${d.slice(0, 2)}) ${d.slice(2)}`
+  else if (d.length > 0) t = `(${d}`
+  formCliente.value.whatsapp = t
+}
+
+// Traduz a resposta de validação da API em texto simples para a tela
+function mensagemErro(err) {
+  // O store repassa só o 'detail' da API (lista de erros de validação ou texto)
+  const detalhe = err?.response?.data?.detail ?? err
+  if (Array.isArray(detalhe) && detalhe.length) {
+    return detalhe.map(d => String(d.msg || '').replace(/^Value error, /, '')).join(' · ')
+  }
+  if (typeof detalhe === 'string') return detalhe
+  return 'Não foi possível salvar. Confira os dados e tente de novo.'
+}
+
 const formCliente = ref({ nome: '', endereco: '', whatsapp: '', envio_comanda: 'impresso' })
 const formCachorro = ref({ nome: '', raca: '', porte: 'medio', observacoes: '', cliente_id: null })
 
@@ -157,12 +185,14 @@ function editarCliente(cliente) {
   editando.value = true
   clienteAtual.value = cliente
   formCliente.value = { ...cliente }
+  erroForm.value = ''
   showNovoCliente.value = true
 }
 function adicionarCachorro(cliente) {
   editandoDog.value = false
   clienteAtual.value = cliente
   formCachorro.value = { nome: '', raca: '', porte: 'medio', observacoes: '', cliente_id: cliente.id }
+  erroForm.value = ''
   showNovoCachorro.value = true
 }
 function editarCachorro(cliente, dog) {
@@ -170,6 +200,7 @@ function editarCachorro(cliente, dog) {
   clienteAtual.value = cliente
   dogAtual.value = dog
   formCachorro.value = { ...dog }
+  erroForm.value = ''
   showNovoCachorro.value = true
 }
 function verPacotesCachorro(dog) {
@@ -179,6 +210,7 @@ function verDetalhesCliente(cliente) {
   router.push(`/clientes/${cliente.id}`)
 }
 async function salvarCliente() {
+  erroForm.value = ''
   try {
     if (editando.value) {
       await clientesStore.atualizarCliente(clienteAtual.value.id, formCliente.value)
@@ -188,9 +220,10 @@ async function salvarCliente() {
     showNovoCliente.value = false
     formCliente.value = { nome: '', endereco: '', whatsapp: '', envio_comanda: 'impresso' }
     editando.value = false
-  } catch (err) { alert('Erro: ' + err) }
+  } catch (err) { erroForm.value = mensagemErro(err) }
 }
 async function salvarCachorro() {
+  erroForm.value = ''
   try {
     if (editandoDog.value) {
       await clientesStore.atualizarCachorro(clienteAtual.value.id, dogAtual.value.id, formCachorro.value)
@@ -200,7 +233,7 @@ async function salvarCachorro() {
     showNovoCachorro.value = false
     formCachorro.value = { nome: '', raca: '', porte: 'medio', observacoes: '', cliente_id: null }
     editandoDog.value = false
-  } catch (err) { alert('Erro ao salvar pet: ' + err) }
+  } catch (err) { erroForm.value = mensagemErro(err) }
 }
 async function confirmarExclusao(cliente) {
   if (!confirm(`Excluir o cliente "${cliente.nome}" e todos os seus pets? Esta ação não pode ser desfeita.`)) return
@@ -220,6 +253,7 @@ onMounted(() => { clientesStore.fetchClientes() })
 </script>
 
 <style scoped>
+.form-erro { background: #fdecea; color: #a12622; border-radius: 8px; padding: 8px 12px; margin: 0 0 12px; font-weight: 600; font-size: 0.9rem; }
 .clientes-view {
   --marrom:        #3b2a1a;
   --marrom-medio:  #5a3e28;
