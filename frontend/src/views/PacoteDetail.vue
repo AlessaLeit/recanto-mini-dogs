@@ -128,9 +128,9 @@
             <td :class="{ 'clickable-cell': !pacote?.fechado }" @click="!pacote?.fechado && abrirEditarExtras(ag)">R$ {{ formatarValor(ag.extras?.valor_extra || 0) }}</td>
             <td v-if="!pacote?.fechado">
               <div class="acoes">
-                <button @click="abrirEditarExtras(ag)" class="btn-acao btn-acao-verde" title="Adicionar Item Extra">+</button>
-                <button @click="abrirEditarData(ag)" class="btn-acao btn-acao-ghost" title="Editar data">Data</button>
-                <button @click="confirmarRemover(ag)" class="btn-acao btn-acao-perigo" title="Remover">Remover</button>
+                <button @click="abrirEditarExtras(ag)" class="btn-acao btn-acao-verde" title="Adicionar Item Extra" aria-label="Adicionar item extra"><svg class="icone-acao" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+                <button @click="abrirEditarData(ag)" class="btn-acao btn-acao-ghost" title="Editar data" aria-label="Editar data"><svg class="icone-acao" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></button>
+                <button @click="confirmarRemover(ag)" class="btn-acao btn-acao-perigo" title="Remover banho" aria-label="Remover banho"><svg class="icone-acao" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button>
               </div>
             </td>
           </tr>
@@ -169,8 +169,8 @@
             <td class="col-observacao">{{ pg.observacao || '-' }}</td>
             <td>
               <div class="acoes">
-                <button @click="abrirEditarPagamento(pg)" class="btn-acao btn-acao-ghost" title="Editar pagamento">Editar</button>
-                <button @click="confirmarRemoverPagamento(pg)" class="btn-acao btn-acao-perigo" title="Excluir pagamento">Excluir</button>
+                <button @click="abrirEditarPagamento(pg)" class="btn-acao btn-acao-ghost" title="Editar pagamento" aria-label="Editar pagamento"><svg class="icone-acao" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
+                <button @click="confirmarRemoverPagamento(pg)" class="btn-acao btn-acao-perigo" title="Excluir pagamento" aria-label="Excluir pagamento"><svg class="icone-acao" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button>
               </div>
             </td>
           </tr>
@@ -1162,6 +1162,8 @@ onMounted(carregarPacote)
   transition: all 0.15s;
   line-height: 1;
 }
+.btn-acao { display: inline-flex; align-items: center; justify-content: center; }
+.icone-acao { width: 16px; height: 16px; display: block; }
 .btn-acao-verde  { background: var(--verde);      color: white; }
 .btn-acao-verde:hover  { background: #588040; }
 .btn-acao-ghost  { background: var(--creme-escuro); color: var(--marrom); border: 1px solid var(--creme-escuro); }
