@@ -193,12 +193,11 @@
             {{ enviandoComanda ? 'Enviando...' : '💬 Enviar Comanda' }}
           </button>
           <button
-            v-if="!pacote?.fechado"
+            v-if="!pacote?.fechado && todosBanhosResolvidos"
             @click="fecharPacoteAction"
             class="btn btn-ghost"
             style="border-color: var(--dourado); color: var(--marrom); margin-left: 0.5rem;"
-            :disabled="!todosBanhosResolvidos || fechandoPacote"
-            :title="todosBanhosResolvidos ? '' : 'Marque todos os banhos como concluído ou faltou antes de fechar'"
+            :disabled="fechandoPacote"
           >
             {{ fechandoPacote ? 'Fechando...' : '🔒 Fechar Pacote' }}
           </button>
