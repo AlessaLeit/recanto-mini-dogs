@@ -27,6 +27,22 @@
         />
         <button v-if="buscaCliente" @click="buscaCliente = ''" class="search-clear" title="Limpar busca">✕</button>
       </div>
+      <select v-model="filtroPeriodo" class="filter-select" aria-label="Filtrar pacotes por período">
+        <option value="dia">Dia</option>
+        <option value="semana">Semana</option>
+        <option value="mes">Mês</option>
+        <option value="ano">Anual</option>
+        <option value="todos">Todo o período</option>
+      </select>
+      <input
+        v-if="filtroPeriodo !== 'todos'"
+        v-model="dataReferencia"
+        type="date"
+        class="filter-select filter-data"
+        aria-label="Data de referência do período"
+        @change="garantirDataReferencia"
+      />
+      <span v-if="filtroPeriodo !== 'todos'" class="periodo-rotulo">{{ rotuloPeriodo }}</span>
       <select v-model="filtroStatus" class="filter-select" aria-label="Filtrar por status do pacote">
         <option value="ativos">Pacotes Ativos</option>
         <option value="inativos">Pacotes Inativos</option>
@@ -53,6 +69,7 @@
       <div v-if="pacotesFiltrados.length === 0" class="empty-state">
         <p v-if="cachorroId">Nenhum pacote encontrado para este cachorro.</p>
         <p v-else-if="buscaCliente">Nenhum pacote encontrado para "{{ buscaCliente }}".</p>
+        <p v-else-if="faixaPeriodo">Nenhum pacote neste período ({{ rotuloPeriodo }}). Troque o período para "Todo o período" para ver os demais.</p>
         <p v-else>Nenhum pacote cadastrado.</p>
       </div>
     </div>
@@ -184,6 +201,15 @@ const showNovoPacote = ref(false)
 const showPagamento = ref(false)
 const pacoteSelecionado = ref(null)
 const filtroStatus = ref('ativos')
+// Período dos pacotes: por padrão mostra só o mês atual
+const filtroPeriodo = ref('mes')
+const hojeISO = () => {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+const dataReferencia = ref(hojeISO())
+// Se a data for apagada, volta para hoje
+function garantirDataReferencia() { if (!dataReferencia.value) dataReferencia.value = hojeISO() }
 const filtroPagamento = ref('todos')
 const buscaCliente = ref('')
 const buscaCachorroNovo = ref('')
@@ -229,8 +255,49 @@ const outrosCachorrosDoCliente = computed(() => {
 const cachorrosAdicionaisSelecionados = computed(() =>
   outrosCachorrosDoCliente.value.filter(c => novoPacote.value.cachorros_adicionais_ids.includes(c.id))
 )
+const toISO = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
+// Início e fim (AAAA-MM-DD, inclusive) do período escolhido ao redor da data de referência
+const faixaPeriodo = computed(() => {
+  if (filtroPeriodo.value === 'todos') return null
+  const [a, m, d] = (dataReferencia.value || hojeISO()).split('-').map(Number)
+  const ref = new Date(a, m - 1, d)
+  if (filtroPeriodo.value === 'dia') return { inicio: toISO(ref), fim: toISO(ref) }
+  if (filtroPeriodo.value === 'semana') {
+    const seg = new Date(ref)
+    seg.setDate(ref.getDate() - ((ref.getDay() + 6) % 7)) // semana de segunda a domingo
+    const dom = new Date(seg)
+    dom.setDate(seg.getDate() + 6)
+    return { inicio: toISO(seg), fim: toISO(dom) }
+  }
+  if (filtroPeriodo.value === 'ano') return { inicio: `${a}-01-01`, fim: `${a}-12-31` }
+  return { inicio: toISO(new Date(a, m - 1, 1)), fim: toISO(new Date(a, m, 0)) }
+})
+
+const fmtBR = (iso) => iso.split('-').reverse().join('/')
+const rotuloPeriodo = computed(() => {
+  const f = faixaPeriodo.value
+  if (!f) return ''
+  return f.inicio === f.fim ? fmtBR(f.inicio) : `${fmtBR(f.inicio)} a ${fmtBR(f.fim)}`
+})
+
+// O backend envia criado_em em UTC sem sufixo de fuso: força UTC e converte para a data local
+function dataLocalDe(dataStr) {
+  const temFuso = /Z$|[+-]\d{2}:\d{2}$/.test(dataStr)
+  return toISO(new Date(temFuso ? dataStr : `${dataStr}Z`))
+}
+
+// Um pacote entra no período se tem algum banho agendado nele ou se foi criado nele
+function pacoteNoPeriodo(p, faixa) {
+  const dentro = (iso) => iso >= faixa.inicio && iso <= faixa.fim
+  if ((p.agendamentos || []).some(ag => ag.data_banho && dentro(String(ag.data_banho).slice(0, 10)))) return true
+  return !!p.criado_em && dentro(dataLocalDe(p.criado_em))
+}
+
 const pacotesFiltrados = computed(() => {
   let lista = pacotesStore.pacotes
+  // Na tela "pacotes de um cachorro" mostra todos; nas demais aplica o período
+  if (!cachorroId.value && faixaPeriodo.value) lista = lista.filter(p => pacoteNoPeriodo(p, faixaPeriodo.value))
   if (filtroStatus.value === 'ativos') lista = lista.filter(p => p.ativo)
   else if (filtroStatus.value === 'inativos') lista = lista.filter(p => !p.ativo)
   if (filtroPagamento.value !== 'todos') lista = lista.filter(p => p.status_pagamento === filtroPagamento.value)
@@ -384,6 +451,8 @@ onMounted(async () => {
   cursor: pointer; transition: border-color 0.15s;
 }
 .filter-select:focus { border-color: var(--dourado); outline: none; }
+.filter-data { cursor: text; }
+.periodo-rotulo { align-self: center; font-size: 0.85rem; font-weight: 700; color: var(--marrom-medio); }
 
 .search-box {
   position: relative;
