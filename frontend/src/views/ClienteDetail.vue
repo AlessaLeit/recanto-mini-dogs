@@ -164,6 +164,7 @@ import clienteApi from '../api/clientes.js'
 import pacoteApi from '../api/pacotes.js'
 import creditoApi from '../api/creditos.js'
 import { usePacotesStore } from '../stores/pacotes.js'
+import { hojeLocal } from '../utils/data.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -317,7 +318,7 @@ async function salvarAdiantado() {
     await creditoApi.registrar({
       cliente_id: clienteId.value,
       valor: formAdiantado.valor,
-      data_pagamento: new Date().toISOString().split('T')[0],
+      data_pagamento: hojeLocal(),
       tipo_pagamento: formAdiantado.tipo_pagamento
     })
     showAdiantado.value = false
@@ -357,7 +358,7 @@ async function marcarPago(pacote) {
   try {
     await pacotesStore.registrarPagamento(pacote.id, {
       valor_pago: dados.valor_pago,
-      data_pagamento: new Date().toISOString().split('T')[0],
+      data_pagamento: hojeLocal(),
       tipo_pagamento: dados.tipo_pagamento,
       fechar_pacote: false
     })

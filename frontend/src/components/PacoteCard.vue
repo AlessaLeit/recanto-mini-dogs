@@ -3,32 +3,35 @@
     <div class="card-header">
       <div class="card-header-titles">
         <h3 class="cliente-pet-label">{{ nomeClientePet }}</h3>
-        <p class="plano-label">{{ tipoPlanoLabel }} · {{ pacote.turno === 'tarde' ? 'Tarde' : 'Manhã' }}</p>
+        <p class="plano-label">
+          <span class="chip"><Icone nome="calendario" /> {{ tipoPlanoLabel }}</span>
+          <span class="chip"><Icone :nome="pacote.turno === 'tarde' ? 'tarde' : 'sol'" /> {{ pacote.turno === 'tarde' ? 'Tarde' : 'Manhã' }}</span>
+        </p>
       </div>
       <span class="badge" :class="statusClass">{{ statusPagamento }}</span>
     </div>
 
     <div class="card-body">
       <div class="info-row">
-        <span class="info-label">Valor Cobrado</span>
+        <span class="info-label"><Icone nome="etiqueta" /> Valor Cobrado</span>
         <span class="info-val">R$ {{ formatarValor(pacote.valor_cobrado) }}</span>
       </div>
       <div class="info-row">
-        <span class="info-label">Valor Pago</span>
+        <span class="info-label"><Icone nome="check" /> Valor Pago</span>
         <span class="info-val" :class="{ pendente: !pacote.valor_pago }">
           R$ {{ formatarValor(pacote.valor_pago || 0) }}
         </span>
       </div>
       <div class="info-row">
-        <span class="info-label">Limite / Mês</span>
+        <span class="info-label"><Icone nome="banho" /> Limite / Mês</span>
         <span class="info-val">{{ pacote.limite_banhos_mes }} banhos</span>
       </div>
       <div class="info-row" v-if="pacote.status_pagamento === 'pago' && pacote.pagamentos?.length">
-        <span class="info-label">Último Pagamento</span>
+        <span class="info-label"><Icone nome="relogio" /> Último Pagamento</span>
         <span class="info-val">{{ formatarData(pacote.pagamentos[pacote.pagamentos.length - 1].data_pagamento) }}</span>
       </div>
       <div class="info-row" v-if="pacote.status_pagamento === 'parcial' || pacote.status_pagamento === 'atrasado'">
-        <span class="info-label">Saldo Devedor</span>
+        <span class="info-label"><Icone nome="alerta" /> Saldo Devedor</span>
         <span class="info-val" style="color: #b94040;">R$ {{ formatarValor(pacote.valor_cobrado - pacote.valor_pago) }}</span>
       </div>
     </div>
@@ -38,14 +41,16 @@
         v-if="pacote.status_pagamento === 'em_aberto' || pacote.status_pagamento === 'parcial' || pacote.status_pagamento === 'atrasado'"
         @click="$emit('pagar', pacote)"
         class="btn btn-dourado"
-      >💰 Registrar Pagamento</button>
-      <button @click="$emit('detalhes', pacote)" class="btn btn-ghost">Ver Detalhes</button>
+      ><Icone nome="dinheiro" /> Registrar Pagamento</button>
+      <button @click="$emit('detalhes', pacote)" class="btn btn-ghost"><Icone nome="olho" /> Ver Detalhes</button>
     </div>
   </div>
 </template>
 
 <script setup>
 import { computed } from 'vue'
+import Icone from './Icone.vue'
+import { formatarDataBR as formatarData } from '../utils/data.js'
 
 const props = defineProps({ pacote: { type: Object, required: true } })
 defineEmits(['pagar', 'detalhes'])
@@ -56,9 +61,9 @@ const nomeClientePet = computed(() => {
 })
 
 const tipoPlanoLabel = computed(() => ({
-  semanal: '📅 Semanal (4×/mês)',
-  quinzenal: '📅 Quinzenal (2×/mês)',
-  mensal: '📅 Mensal (1×/mês)'
+  semanal: 'Semanal (4×/mês)',
+  quinzenal: 'Quinzenal (2×/mês)',
+  mensal: 'Mensal (1×/mês)'
 }[props.pacote.tipo_plano] || props.pacote.tipo_plano))
 
 const statusPagamento = computed(() => ({
@@ -77,7 +82,6 @@ const statusClass = computed(() => ({
 }))
 
 function formatarValor(valor) { return Number(valor).toFixed(2).replace('.', ',') }
-function formatarData(data) { return new Date(data).toLocaleDateString('pt-BR') }
 </script>
 
 <style scoped>
@@ -116,7 +120,10 @@ function formatarData(data) { return new Date(data).toLocaleDateString('pt-BR') 
 .cliente-pet-label {
   font-size: 0.95rem; font-weight: 800; color: var(--marrom); margin: 0 0 0.2rem;
 }
-.plano-label { font-size: 0.82rem; font-weight: 600; color: var(--text-muted); margin: 0; }
+.plano-label { display: flex; flex-wrap: wrap; gap: 0.4rem; font-size: 0.82rem; font-weight: 600; color: var(--text-muted); margin: 0.2rem 0 0; }
+.chip { display: inline-flex; align-items: center; gap: 0.3rem; background: var(--creme); border: 1px solid var(--creme-escuro); border-radius: 999px; padding: 2px 9px; }
+.info-label { display: inline-flex; align-items: center; gap: 0.45rem; }
+.info-label .icone { color: var(--dourado); }
 
 .badge {
   padding: 3px 10px; border-radius: 5px;
@@ -144,7 +151,7 @@ function formatarData(data) { return new Date(data).toLocaleDateString('pt-BR') 
   border-top: 2px solid var(--creme-escuro);
   background: var(--creme);
 }
-.btn { flex: 1; padding: 0.55rem 0.75rem; border: none; border-radius: 7px; font-weight: 700; cursor: pointer; font-size: 0.88rem; transition: all 0.15s; }
+.btn { flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; white-space: nowrap; padding: 0.55rem 0.5rem;border: none; border-radius: 7px; font-weight: 700; cursor: pointer; font-size: 0.88rem; transition: all 0.15s; }
 .btn-dourado { background: var(--dourado); color: var(--marrom); }
 .btn-dourado:hover { background: #c49838; }
 .btn-ghost { background: var(--creme-escuro); color: var(--marrom); }

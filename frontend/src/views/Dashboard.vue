@@ -233,13 +233,14 @@ import PacoteCard from '../components/PacoteCard.vue'
 import CalendarioMes from '../components/CalendarioMes.vue'
 import PagamentoForm from '../components/PagamentoForm.vue'
 import { useAgendamentosStore } from '../stores/agendamentos.js'
+import { hojeLocal, formatarDataBR as formatarData } from '../utils/data.js'
 
 const clientesStore = useClientesStore()
 const pacotesStore = usePacotesStore()
 const agendamentosStore = useAgendamentosStore()
 const router = useRouter()
 
-const dataSelecionada = ref(new Date().toISOString().split('T')[0])
+const dataSelecionada = ref(hojeLocal())
 const showModalEdit = ref(false)
 const agEdit = ref(null)
 const showPagamento = ref(false)
@@ -380,7 +381,7 @@ async function confirmarPagamento(dados) {
     await pacotesStore.registrarPagamento(dados.pacote_id, {
       valor_pago: dados.valor_pago,
       data_pagamento: dados.data_pagamento,
-      tipo_pagamento: 'pix',
+      tipo_pagamento: dados.tipo_pagamento,
       fechar_pacote: false
     })
     showPagamento.value = false
@@ -400,9 +401,6 @@ async function carregarAgendamentos() {
 function onDataSelecionada(data) {
   dataSelecionada.value = data
   carregarAgendamentos()
-}
-function formatarData(dataStr) {
-  return new Date(dataStr).toLocaleDateString('pt-BR')
 }
 function editarAgendamento(ag) {
   // Garante que 'extras' seja um objeto com as chaves esperadas

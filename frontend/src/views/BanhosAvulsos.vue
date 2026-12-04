@@ -122,6 +122,7 @@
 import { ref, onMounted } from 'vue'
 import { useAgendamentosStore } from '../stores/agendamentos.js'
 import { storeToRefs } from 'pinia'
+import { hojeLocal } from '../utils/data.js'
 
 const agendamentosStore = useAgendamentosStore()
 const { avulsos } = storeToRefs(agendamentosStore)
@@ -134,7 +135,7 @@ function formDefault() {
   return {
     pet_nome_avulso: '',
     cliente_nome_avulso: '',
-    data_banho: new Date().toISOString().split('T')[0],
+    data_banho: hojeLocal(),
     turno: 'manha',
     valor_avulso: 0,
     observacao: ''

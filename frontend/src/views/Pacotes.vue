@@ -5,22 +5,24 @@
         <h1 class="page-title" v-if="cachorroId">Pacotes de {{ cachorroSelecionado?.nome || 'Cachorro' }}</h1>
         <h1 class="page-title" v-else>
           Gerenciamento de Pacotes
-          <span v-if="faixaPeriodo" class="periodo-rotulo">{{ rotuloPeriodo }}</span>
         </h1>
+        <span v-if="!cachorroId && faixaPeriodo" class="periodo-rotulo">
+          <Icone nome="calendario" /> {{ rotuloPeriodo }}
+        </span>
       </div>
       <div class="header-btns">
         <button @click="abrirNovoPacote" class="btn btn-primario" v-if="!cachorroId || (cachorroId && cachorros.length)">
-          + Novo Pacote
+          <Icone nome="mais" /> Novo Pacote
         </button>
         <button v-if="cachorroId" @click="voltarTodosPacotes" class="btn btn-ghost">
-          ← Todos os Pacotes
+          <Icone nome="voltar" /> Todos os Pacotes
         </button>
       </div>
     </div>
 
     <div class="filters-bar" v-if="!cachorroId">
       <div class="search-box">
-        <span class="search-icon">🔍</span>
+        <span class="search-icon"><Icone nome="busca" /></span>
         <input
           v-model="buscaCliente"
           type="text"
@@ -28,7 +30,7 @@
           placeholder="Buscar por cliente..."
           aria-label="Buscar por cliente"
         />
-        <button v-if="buscaCliente" @click="buscaCliente = ''" class="search-clear" title="Limpar busca">✕</button>
+        <button v-if="buscaCliente" @click="buscaCliente = ''" class="search-clear" title="Limpar busca" aria-label="Limpar busca"><Icone nome="fechar" /></button>
       </div>
       <select v-model="filtroPeriodo" class="filter-select" aria-label="Filtrar pacotes por período">
         <option value="dia">Dia</option>
@@ -69,6 +71,7 @@
         @detalhes="verDetalhes"
       />
       <div v-if="pacotesFiltrados.length === 0" class="empty-state">
+        <div class="empty-icone"><Icone nome="caixa" /></div>
         <p v-if="cachorroId">Nenhum pacote encontrado para este cachorro.</p>
         <p v-else-if="buscaCliente">Nenhum pacote encontrado para "{{ buscaCliente }}".</p>
         <p v-else-if="faixaPeriodo">Nenhum pacote neste período ({{ rotuloPeriodo }}). Troque o período para "Todo o período" para ver os demais.</p>
@@ -200,6 +203,7 @@ import { usePacotesStore } from '../stores/pacotes'
 import { useClientesStore } from '../stores/clientes'
 import PacoteCard from '../components/PacoteCard.vue'
 import PagamentoForm from '../components/PagamentoForm.vue'
+import Icone from '../components/Icone.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -384,7 +388,7 @@ async function confirmarPagamento(dados) {
     await pacotesStore.registrarPagamento(dados.pacote_id, {
       valor_pago: dados.valor_pago,
       data_pagamento: dados.data_pagamento,
-      tipo_pagamento: 'pix',
+      tipo_pagamento: dados.tipo_pagamento,
       fechar_pacote: false
     })
     showPagamento.value = false
@@ -443,7 +447,7 @@ onMounted(async () => {
 
 .page-header {
   display: flex; justify-content: space-between; align-items: center;
-  margin-bottom: 1.2rem;
+  margin-bottom: 2.5rem; gap: 1rem; flex-wrap: wrap;
 }
 .page-title {
   font-size: 1.6rem; font-weight: 800; color: var(--marrom);
@@ -452,7 +456,12 @@ onMounted(async () => {
 .header-btns { display: flex; gap: 0.6rem; }
 
 /* FILTROS */
-.filters-bar { display: flex; gap: 0.75rem; margin-bottom: 1.2rem; flex-wrap: wrap; }
+.filters-bar {
+  display: flex; gap: 0.75rem; margin-bottom: 1.6rem; flex-wrap: wrap;
+  background: var(--white); padding: 1rem;
+  border: 2px solid var(--creme-escuro); border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
 .filter-select {
   padding: 0.6rem 0.9rem;
   border: 2px solid var(--creme-escuro); border-radius: 8px;
@@ -461,7 +470,13 @@ onMounted(async () => {
 }
 .filter-select:focus { border-color: var(--dourado); outline: none; }
 .filter-data { cursor: text; }
-.periodo-rotulo { font-size: 0.85rem; font-weight: 600; color: var(--text-muted, #7a6251); margin-left: 0.6rem; white-space: nowrap; }
+.periodo-rotulo {
+  display: inline-flex; align-items: center; gap: 0.4rem;
+  margin-top: 0.6rem; padding: 0.3rem 0.75rem;
+  background: var(--dourado-claro); color: var(--marrom); border-radius: 999px;
+  font-size: 0.85rem; font-weight: 700; white-space: nowrap;
+}
+.empty-icone { font-size: 2.5rem; color: var(--dourado); margin-bottom: 0.6rem; }
 
 .search-box {
   position: relative;
@@ -493,6 +508,7 @@ onMounted(async () => {
   color: var(--text-muted); font-size: 0.85rem; font-weight: 700;
   padding: 0.2rem;
   line-height: 1;
+  display: flex;
 }
 .search-clear:hover { color: var(--marrom); }
 

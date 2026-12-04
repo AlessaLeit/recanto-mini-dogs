@@ -2,7 +2,7 @@
   <div class="pagamento-modal" v-if="show">
     <div class="modal-overlay" @click="$emit('close')"></div>
     <div class="modal-content">
-      <div class="modal-icon">💰</div>
+      <div class="modal-icon"><Icone nome="dinheiro" /></div>
       <h3 class="modal-title">Registrar Pagamento</h3>
       <p class="pacote-info">
     Pacote <strong>{{ pacote?.tipo_plano }}</strong> —
@@ -44,7 +44,7 @@
         </div>
         <div class="form-actions">
           <button type="button" @click="$emit('close')" class="btn btn-cancelar">Cancelar</button>
-          <button type="submit" class="btn btn-confirmar">✅ Confirmar Pagamento</button>
+          <button type="submit" class="btn btn-confirmar"><Icone nome="check" /> Confirmar Pagamento</button>
         </div>
       </form>
     </div>
@@ -53,13 +53,15 @@
 
 <script setup>
 import { ref, watch } from 'vue'
+import Icone from './Icone.vue'
+import { hojeLocal } from '../utils/data.js'
 
 const props = defineProps({ show: Boolean, pacote: Object })
 const emit = defineEmits(['close', 'confirmar'])
 
 const form = ref({
   valor_pago: 0,
-  data_pagamento: new Date().toISOString().split('T')[0],
+  data_pagamento: hojeLocal(),
   tipo_pagamento: 'pix'
 })
 
@@ -67,6 +69,13 @@ watch(() => props.pacote, (novo) => {
   if (novo) {
     form.value.valor_pago = novo.valor_cobrado - (novo.valor_pago || 0)
   }
+})
+
+// Cada abertura começa em Pix e na data de hoje, sem herdar o pagamento anterior
+watch(() => props.show, (aberto) => {
+  if (!aberto) return
+  form.value.tipo_pagamento = 'pix'
+  form.value.data_pagamento = hojeLocal()
 })
 
 function handleSubmit() { emit('confirmar', { pacote_id: props.pacote.id, ...form.value }) }
@@ -108,7 +117,7 @@ function formatarValor(valor) { return Number(valor || 0).toFixed(2).replace('.'
   text-align: center;
 }
 
-.modal-icon { font-size: 2.2rem; margin-bottom: 0.5rem; }
+.modal-icon { font-size: 2.2rem; margin-bottom: 0.5rem; color: var(--dourado); }
 .modal-title { font-size: 1.15rem; font-weight: 800; color: var(--marrom); margin-bottom: 0.5rem; }
 
 .pacote-info {
@@ -129,7 +138,7 @@ function formatarValor(valor) { return Number(valor || 0).toFixed(2).replace('.'
 .form-group input:focus { border-color: var(--dourado); outline: none; }
 
 .form-actions { display: flex; gap: 0.75rem; margin-top: 1.5rem; }
-.btn { flex: 1; padding: 0.7rem 1rem; border: none; border-radius: 7px; font-weight: 700; cursor: pointer; font-size: 0.9rem; transition: all 0.15s; }
+.btn { flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; white-space: nowrap; padding: 0.7rem 0.6rem;border: none; border-radius: 7px; font-weight: 700; cursor: pointer; font-size: 0.9rem; transition: all 0.15s; }
 .btn-confirmar { background: var(--marrom); color: var(--dourado); }
 .btn-confirmar:hover { background: var(--marrom-medio); }
 .btn-cancelar { background: var(--creme-escuro); color: var(--marrom); }

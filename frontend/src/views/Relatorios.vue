@@ -89,6 +89,7 @@
 <script setup>
 import { ref } from 'vue'
 import api from '../api'
+import { formatarDataBR as formatarData } from '../utils/data.js'
 
 const meses = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro']
 const hoje = new Date()
@@ -106,7 +107,6 @@ async function gerarRelatorio() {
   finally { loading.value = false }
 }
 function formatarValor(valor) { return Number(valor || 0).toFixed(2).replace('.', ',') }
-function formatarData(data) { return new Date(data).toLocaleDateString('pt-BR') }
 </script>
 
 <style scoped>

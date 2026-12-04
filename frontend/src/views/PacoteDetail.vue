@@ -65,16 +65,10 @@
     </div>
 
     <!-- Ações -->
-    <div class="actions-bar">
-      <button v-if="!pacote?.fechado" @click="showAddExtra = true" class="btn btn-primario">
+    <div class="actions-bar" v-if="!pacote?.fechado">
+      <button @click="showAddExtra = true" class="btn btn-primario">
         + Adicionar Banho Extra
       </button>
-      <div v-else class="pacote-fechado-aviso">
-        Pacote fechado — os banhos não podem ser alterados.
-        <button @click="reabrirPacoteAction" class="btn btn-ghost" :disabled="reabrindoPacote">
-          {{ reabrindoPacote ? 'Reabrindo...' : 'Reabrir Pacote' }}
-        </button>
-      </div>
     </div>
 
     <!-- Tabela de Agendamentos -->
@@ -197,6 +191,13 @@
           </button>
           <button v-if="pacote?.status_pagamento !== 'pago'" @click="abrirPagamento()" class="btn btn-primario" style="margin-left: 0.5rem;">Registrar Pagamento</button>
         </div>
+      </div>
+
+      <div v-if="pacote?.fechado" class="pacote-fechado-aviso">
+        Pacote fechado — os banhos não podem ser alterados.
+        <button @click="reabrirPacoteAction" class="btn btn-ghost" :disabled="reabrindoPacote">
+          {{ reabrindoPacote ? 'Reabrindo...' : 'Reabrir Pacote' }}
+        </button>
       </div>
 
     <!-- ── MODAL: Editar Data ── -->
@@ -477,6 +478,7 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { usePacotesStore } from '../stores/pacotes.js'
+import { hojeLocal } from '../utils/data.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -647,7 +649,7 @@ function abrirPagamento() {
   pagamentoEditando.value = null
   formPagamento.value = {
     valor_pago: valorRestante.value > 0 ? valorRestante.value : pacote.value.valor_cobrado,
-    data_pagamento: new Date().toISOString().split('T')[0],
+    data_pagamento: hojeLocal(),
     tipo_pagamento: 'pix',
     fechar_pacote: false,
     observacao: ''
@@ -1030,7 +1032,10 @@ onMounted(carregarPacote)
 }
 
 .pacote-fechado-aviso {
+  margin-top: 1.5rem;
   display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
   font-size: 0.92rem;

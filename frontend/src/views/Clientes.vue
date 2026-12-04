@@ -79,7 +79,7 @@
             <input id="cliente-endereco" v-model="formCliente.endereco" />
           </div>
           <div class="form-group">
-            <label for="cliente-envio-comanda">Recebe comanda (pacote fechado) por</label>
+            <label for="cliente-envio-comanda">Recebe comanda por</label>
             <select id="cliente-envio-comanda" v-model="formCliente.envio_comanda">
               <option value="impresso">Impresso</option>
               <option value="whatsapp">WhatsApp</option>
