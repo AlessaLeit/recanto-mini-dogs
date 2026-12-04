@@ -1,9 +1,9 @@
 <template>
   <div class="comandas-view">
     <div class="page-header">
-      <h1 class="page-title">🖨️ Comandas para Imprimir</h1>
+      <h1 class="page-title"><Icone nome="impressora" /> Comandas para Imprimir</h1>
       <button @click="visualizarModelo" class="btn btn-ghost" :disabled="visualizando">
-        {{ visualizando ? 'Gerando...' : '👁️ Visualizar Modelo A4' }}
+        <template v-if="visualizando">Gerando...</template><template v-else><Icone nome="olho" /> Visualizar Modelo A4</template>
       </button>
     </div>
 
@@ -19,7 +19,7 @@
           class="btn btn-primario"
           :disabled="pendentes.length === 0 || gerando"
         >
-          {{ gerando ? 'Gerando PDF...' : '📄 Gerar PDF (4 por folha A4)' }}
+          <template v-if="gerando">Gerando PDF...</template><template v-else><Icone nome="nota" /> Gerar PDF (4 por folha A4)</template>
         </button>
       </template>
     </div>
@@ -52,6 +52,7 @@
 </template>
 
 <script setup>
+import Icone from '../components/Icone.vue'
 import { ref, onMounted } from 'vue'
 import comandasApi from '../api/comandas'
 
@@ -180,4 +181,6 @@ onMounted(carregar)
 }
 .btn-ghost:hover:not(:disabled) { border-color: var(--dourado); }
 .btn-ghost:disabled { opacity: 0.6; cursor: not-allowed; }
+.page-title { display: flex; align-items: center; gap: 0.6rem; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; }
 </style>

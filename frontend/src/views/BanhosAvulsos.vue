@@ -78,9 +78,9 @@
                 class="status-select"
                 :class="ag.status_presenca"
               >
-                <option value="pendente">🟡 Pendente</option>
-                <option value="concluido">🟢 Concluído</option>
-                <option value="faltou">🔴 Faltou</option>
+                <option value="pendente">Pendente</option>
+                <option value="concluido">Concluído</option>
+                <option value="faltou">Faltou</option>
               </select>
             </td>
             <td>
@@ -94,7 +94,7 @@
               </label>
             </td>
             <td>
-              <button @click="confirmarRemover(ag)" class="btn-acao btn-acao-perigo" title="Excluir">✕</button>
+              <button @click="confirmarRemover(ag)" class="btn-acao btn-acao-perigo" title="Excluir" aria-label="Excluir"><Icone nome="lixeira" /></button>
             </td>
           </tr>
         </tbody>
@@ -104,7 +104,7 @@
     <!-- Modal Confirmar Exclusão -->
     <div class="modal-overlay" v-if="removendo" @click="removendo = null">
       <div class="modal" @click.stop>
-        <h3 class="modal-title">⚠️ Confirmar Exclusão</h3>
+        <h3 class="modal-title">Confirmar Exclusão</h3>
         <p class="modal-info">
           Excluir o banho avulso de <strong>{{ removendo.pet_nome_avulso }}</strong> ({{ removendo.cliente_nome_avulso }})
           em <strong>{{ formatarData(removendo.data_banho) }}</strong>?
@@ -119,6 +119,7 @@
 </template>
 
 <script setup>
+import Icone from '../components/Icone.vue'
 import { ref, onMounted } from 'vue'
 import { useAgendamentosStore } from '../stores/agendamentos.js'
 import { storeToRefs } from 'pinia'
@@ -329,4 +330,5 @@ onMounted(carregar)
 @media (max-width: 800px) {
   .form-grid { grid-template-columns: 1fr; }
 }
+.btn-acao { display: inline-flex; align-items: center; justify-content: center; }
 </style>

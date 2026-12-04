@@ -2,7 +2,7 @@
   <div class="admin-container">
     <div class="admin-card">
       <div class="logo">
-        <div class="logo-icon">🔐</div>
+        <div class="logo-icon"><Icone nome="cadeado" /></div>
         <h1 class="logo-titulo">Administração de contas</h1>
         <p class="logo-sub">Recanto Mini Dogs</p>
       </div>
@@ -14,16 +14,16 @@
           <input id="chave" v-model="chaveDigitada" type="password" autocomplete="off" placeholder="••••••••" required />
           <small class="dica">É o valor de ADMIN_PASSWORD no arquivo .env do servidor.</small>
         </div>
-        <div v-if="erro" class="msg erro">⚠️ {{ erro }}</div>
+        <div v-if="erro" class="msg erro"><Icone nome="alerta" /> {{ erro }}</div>
         <button type="submit" class="btn-submit" :disabled="carregando">
-          {{ carregando ? '⏳ Verificando...' : 'Acessar' }}
+          <template v-if="carregando"><span class="spinner" aria-hidden="true"></span>Verificando...</template><template v-else>Acessar</template>
         </button>
       </form>
 
       <!-- Passo 2: gerenciamento -->
       <template v-else>
-        <div v-if="erro" class="msg erro">⚠️ {{ erro }}</div>
-        <div v-if="sucesso" class="msg ok">✅ {{ sucesso }}</div>
+        <div v-if="erro" class="msg erro"><Icone nome="alerta" /> {{ erro }}</div>
+        <div v-if="sucesso" class="msg ok"><Icone nome="check" /> {{ sucesso }}</div>
 
         <h2 class="secao">Contas</h2>
         <ul class="lista">
@@ -66,6 +66,7 @@
 </template>
 
 <script setup>
+import Icone from '../components/Icone.vue'
 import { ref, reactive } from 'vue'
 import axios from 'axios'
 
@@ -266,4 +267,8 @@ input:focus { border-color: var(--dourado); background: #fff; }
 .form-inline input { flex: 1 1 180px; width: auto; }
 
 .btn-sair { margin-top: 1.25rem; width: 100%; background: none; border: none; color: var(--text-muted); font-weight: 700; cursor: pointer; text-decoration: underline; }
+.logo-icon { color: var(--dourado); }
+.msg { display: flex; align-items: center; justify-content: center; gap: 0.4rem; }
+.spinner { display: inline-block; width: 0.9em; height: 0.9em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: girar 0.7s linear infinite; vertical-align: -0.1em; margin-right: 0.45rem; }
+@keyframes girar { to { transform: rotate(360deg); } }
 </style>

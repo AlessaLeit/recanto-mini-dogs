@@ -1,7 +1,7 @@
 <template>
   <div class="whatsapp-config">
     <div class="page-header">
-      <h1 class="page-title">💬 Conexão com WhatsApp</h1>
+      <h1 class="page-title"><Icone nome="mensagem" /> Conexão com WhatsApp</h1>
     </div>
 
     <div class="status-card">
@@ -32,6 +32,7 @@
 </template>
 
 <script setup>
+import Icone from '../components/Icone.vue'
 import { ref, onMounted, onUnmounted } from 'vue'
 import whatsappApi from '../api/whatsapp'
 
@@ -128,4 +129,5 @@ onUnmounted(() => {
 .btn-primario { background: var(--marrom); color: var(--dourado); }
 .btn-primario:hover { background: var(--marrom-medio); }
 .btn-primario:disabled { opacity: 0.6; cursor: not-allowed; }
+.page-title { display: flex; align-items: center; gap: 0.6rem; }
 </style>

@@ -16,7 +16,7 @@
         <input id="filtro-ano" v-model.number="ano" type="number" min="2020" max="2030" />
       </div>
       <button @click="gerarRelatorio" class="btn btn-primario" :disabled="loading">
-        {{ loading ? 'Gerando...' : '📊 Gerar Relatório' }}
+        <template v-if="loading">Gerando...</template><template v-else><Icone nome="grafico" /> Gerar Relatório</template>
       </button>
     </div>
 
@@ -27,22 +27,22 @@
 
       <div class="resumo-grid">
         <div class="resumo-card banhos">
-          <div class="resumo-icone">🛁</div>
+          <div class="resumo-icone"><Icone nome="banho" /></div>
           <div class="resumo-valor">{{ relatorio.resumo.total_banhos_realizados }}</div>
           <div class="resumo-label">Banhos Realizados</div>
         </div>
         <div class="resumo-card prevista">
-          <div class="resumo-icone">📋</div>
+          <div class="resumo-icone"><Icone nome="lista" /></div>
           <div class="resumo-valor">R$ {{ formatarValor(relatorio.resumo.receita_prevista) }}</div>
           <div class="resumo-label">Receita Prevista</div>
         </div>
         <div class="resumo-card recebida">
-          <div class="resumo-icone">✅</div>
+          <div class="resumo-icone"><Icone nome="check" /></div>
           <div class="resumo-valor">R$ {{ formatarValor(relatorio.resumo.receita_recebida) }}</div>
           <div class="resumo-label">Receita Recebida</div>
         </div>
         <div class="resumo-card pendente">
-          <div class="resumo-icone">⏳</div>
+          <div class="resumo-icone"><Icone nome="relogio" /></div>
           <div class="resumo-valor">R$ {{ formatarValor(relatorio.resumo.receita_pendente) }}</div>
           <div class="resumo-label">Pendente</div>
         </div>
@@ -54,7 +54,7 @@
 
       <div class="detalhes-grid">
         <div class="card" v-if="relatorio.detalhes.pacotes_em_aberto.length">
-          <div class="card-title"><span class="card-title-bar"></span>📋 Pacotes em Aberto ({{ relatorio.detalhes.pacotes_em_aberto.length }})</div>
+          <div class="card-title"><span class="card-title-bar"></span><Icone nome="lista" /> Pacotes em Aberto ({{ relatorio.detalhes.pacotes_em_aberto.length }})</div>
           <div class="lista-scroll">
             <div
               v-for="item in relatorio.detalhes.pacotes_em_aberto"
@@ -63,13 +63,13 @@
             >
               <div class="item-titulo">{{ item.cachorro.nome }} — {{ item.cliente.nome }}</div>
               <div class="item-sub">{{ item.tipo_plano }} · R$ {{ formatarValor(item.valor_cobrado) }}</div>
-              <div class="item-contato" v-if="item.cliente.whatsapp">💬 {{ item.cliente.whatsapp }}</div>
+              <div class="item-contato" v-if="item.cliente.whatsapp"><Icone nome="mensagem" /> {{ item.cliente.whatsapp }}</div>
             </div>
           </div>
         </div>
 
         <div class="card" v-if="relatorio.detalhes.banhos_com_observacoes.length">
-          <div class="card-title"><span class="card-title-bar"></span>📝 Banhos com Observações</div>
+          <div class="card-title"><span class="card-title-bar"></span><Icone nome="nota" /> Banhos com Observações</div>
           <div class="lista-scroll">
             <div
               v-for="item in relatorio.detalhes.banhos_com_observacoes"
@@ -87,6 +87,7 @@
 </template>
 
 <script setup>
+import Icone from '../components/Icone.vue'
 import { ref } from 'vue'
 import api from '../api'
 import { formatarDataBR as formatarData } from '../utils/data.js'
@@ -215,4 +216,5 @@ function formatarValor(valor) { return Number(valor || 0).toFixed(2).replace('.'
   font-style: italic; background: var(--creme);
   padding: 0.4rem 0.6rem; border-radius: 5px;
 }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; }
 </style>

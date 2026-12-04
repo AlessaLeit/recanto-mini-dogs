@@ -1,6 +1,6 @@
 <template>
   <div class="banho-item">
-    <div class="banho-icone">🛁</div>
+    <div class="banho-icone"><Icone nome="banho" /></div>
     <div class="banho-content">
       <div class="banho-date">{{ formatarData(banho.data_banho) }}</div>
       <div class="banho-obs" v-if="banho.observacao">{{ banho.observacao }}</div>
@@ -10,6 +10,7 @@
 </template>
 
 <script setup>
+import Icone from './Icone.vue'
 defineProps({
   banho: { type: Object, required: true },
   showPacote: { type: Boolean, default: false }
@@ -41,7 +42,7 @@ function formatarData(data) {
 }
 .banho-item:hover { background: var(--dourado-claro); }
 
-.banho-icone { font-size: 1.3rem; flex-shrink: 0; margin-top: 1px; }
+.banho-icone { color: var(--verde); font-size: 1.3rem; flex-shrink: 0; margin-top: 1px; }
 
 .banho-content { flex: 1; }
 .banho-date { font-weight: 800; color: var(--marrom); font-size: 0.9rem; }

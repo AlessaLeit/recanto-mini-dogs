@@ -98,7 +98,7 @@
 
     <div class="card">
       <div class="card-title">
-        <span class="card-title-bar"></span>Pacotes Fechados — {{ formatarData(dataSelecionada) }}
+        <span class="card-title-bar"></span>Pacotes Fechando — {{ formatarData(dataSelecionada) }}
       </div>
       <div v-if="pacotesFechadosHoje.length === 0" class="empty-state">
         Nenhum pacote se encerra nesta data

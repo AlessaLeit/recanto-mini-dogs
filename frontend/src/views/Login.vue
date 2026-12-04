@@ -3,7 +3,7 @@
     <div class="login-card">
 
       <div class="logo">
-        <div class="logo-icon">🐾</div>
+        <div class="logo-icon"><img :src="logo" alt="Logo Recanto Mini Dogs" class="logo-img" /></div>
         <h1 class="logo-titulo">Recanto Mini Dogs</h1>
         <p class="logo-sub">Canil · Banho &amp; Tosa</p>
       </div>
@@ -20,11 +20,11 @@
         </div>
 
         <div v-if="error" class="error-message">
-          ⚠️ {{ error }}
+          <Icone nome="alerta" /> {{ error }}
         </div>
 
         <button type="submit" class="btn-submit" :disabled="loading">
-          <span v-if="loading" class="btn-loading">⏳ Processando...</span>
+          <span v-if="loading" class="btn-loading"><span class="spinner" aria-hidden="true"></span>Processando...</span>
           <span v-else>Entrar</span>
         </button>
       </form>
@@ -37,6 +37,8 @@
 </template>
 
 <script setup>
+import logo from '../assets/logo.jpg'
+import Icone from '../components/Icone.vue'
 import { ref, reactive } from 'vue'
 import { useAuthStore } from '../stores/auth'
 import { useRouter } from 'vue-router'
@@ -232,4 +234,9 @@ async function handleSubmit() {
   color: var(--text-muted);
   font-weight: 600;
 }
+.logo-icon { overflow: hidden; }
+.logo-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.error-message { display: flex; align-items: center; justify-content: center; gap: 0.4rem; }
+.spinner { display: inline-block; width: 0.9em; height: 0.9em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: girar 0.7s linear infinite; vertical-align: -0.1em; margin-right: 0.45rem; }
+@keyframes girar { to { transform: rotate(360deg); } }
 </style>
