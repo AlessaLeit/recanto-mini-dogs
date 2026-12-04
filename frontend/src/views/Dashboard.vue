@@ -86,6 +86,7 @@
                     <p class="ag-cliente">{{ entry.ag.cliente_nome }}</p>
                   </div>
                   <span class="status-badge" :class="`status-${entry.ag.status_presenca}`">
+                    <Icone :nome="iconeStatus(entry.ag.status_presenca)" />
                     {{ entry.ag.status_presenca.toUpperCase() }}
                   </span>
                 </div>
@@ -230,6 +231,8 @@ import { useRouter } from 'vue-router'
 import { useClientesStore } from '../stores/clientes'
 import { usePacotesStore } from '../stores/pacotes'
 import PacoteCard from '../components/PacoteCard.vue'
+import Icone from '../components/Icone.vue'
+import { iconeStatus } from '../utils/status.js'
 import CalendarioMes from '../components/CalendarioMes.vue'
 import PagamentoForm from '../components/PagamentoForm.vue'
 import { useAgendamentosStore } from '../stores/agendamentos.js'
@@ -720,6 +723,7 @@ onMounted(async () => {
 .ag-cliente { color: var(--text-muted); font-size: 0.85rem; margin: 2px 0 0; }
 
 .status-badge {
+  display: inline-flex; align-items: center; gap: 0.3rem;
   padding: 3px 10px;
   border-radius: 5px;
   font-size: 0.72rem;

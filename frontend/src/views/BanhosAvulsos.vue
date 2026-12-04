@@ -70,6 +70,8 @@
             <td>R$ {{ formatarValor(ag.valor_avulso) }}</td>
             <td class="col-obs">{{ ag.extras?.info || '-' }}</td>
             <td>
+              <span class="status-select-wrap" :class="ag.status_presenca">
+              <Icone :nome="iconeStatus(ag.status_presenca)" class="status-select-icone" />
               <select
                 :id="'status-avulso-' + ag.id"
                 :aria-label="`Status de presença de ${ag.pet_nome_avulso || 'banho avulso'}`"
@@ -82,6 +84,7 @@
                 <option value="concluido">Concluído</option>
                 <option value="faltou">Faltou</option>
               </select>
+              </span>
             </td>
             <td>
               <label class="pagamento-check">
@@ -120,6 +123,7 @@
 
 <script setup>
 import Icone from '../components/Icone.vue'
+import { iconeStatus } from '../utils/status.js'
 import { ref, onMounted } from 'vue'
 import { useAgendamentosStore } from '../stores/agendamentos.js'
 import { storeToRefs } from 'pinia'
@@ -283,6 +287,12 @@ onMounted(carregar)
 .sub { color: var(--text-muted); font-size: 0.82rem; margin-top: 2px; }
 .col-obs { color: var(--text-muted); max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+.status-select-wrap { position: relative; display: inline-block; }
+.status-select-wrap.pendente  { color: #6b4c00; }
+.status-select-wrap.concluido { color: var(--verde); }
+.status-select-wrap.faltou    { color: #b94040; }
+.status-select-icone { position: absolute; left: 0.6rem; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.status-select-wrap .status-select { padding-left: 2rem; }
 .status-select {
   padding: 0.4rem 0.6rem; border-radius: 6px; border: 2px solid var(--creme-escuro);
   font-size: 0.82rem; font-weight: 700; cursor: pointer; background: var(--white);

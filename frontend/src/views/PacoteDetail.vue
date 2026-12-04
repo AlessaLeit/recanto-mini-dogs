@@ -104,10 +104,12 @@
                   class="status-badge status-badge-pet"
                   :class="statusDoCachorro(ag, cachorro.id)"
                 >
+                  <Icone :nome="iconeStatus(statusDoCachorro(ag, cachorro.id))" />
                   {{ cachorro.nome }}: {{ statusDoCachorro(ag, cachorro.id).toUpperCase() }}
                 </span>
               </template>
               <span v-else class="status-badge" :class="ag.status_presenca">
+                <Icone :nome="iconeStatus(ag.status_presenca)" />
                 {{ ag.status_presenca?.toUpperCase() }}
               </span>
             </td>
@@ -479,6 +481,8 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { usePacotesStore } from '../stores/pacotes.js'
 import { hojeLocal } from '../utils/data.js'
+import Icone from '../components/Icone.vue'
+import { iconeStatus } from '../utils/status.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -1128,7 +1132,7 @@ onMounted(carregarPacote)
 
 /* STATUS BADGE */
 .status-badge {
-  display: inline-block;
+  display: inline-flex; align-items: center; gap: 0.3rem;
   padding: 3px 10px;
   border-radius: 5px;
   font-size: 0.72rem;
@@ -1137,7 +1141,7 @@ onMounted(carregarPacote)
 }
 /* Badge por pet (pacotes multi-cachorro): uma linha por cachorro */
 .status-badge-pet {
-  display: block;
+  display: flex;
   width: fit-content;
   font-size: 0.68rem;
   margin-bottom: 3px;
