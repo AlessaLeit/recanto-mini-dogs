@@ -38,7 +38,7 @@
             <span class="config-texto">
               <strong>As comandas enviadas por WhatsApp devem ser automáticas após fechamento do pacote</strong>
               <small v-if="automatica">
-                Ligado: ao fechar o pacote, a comanda é enviada sozinha ao cliente.
+                Ligado: ao fechar o pacote, a comanda é enviada sozinha ao cliente. As que não forem entregues aparecem em "Comandas não Enviadas".
               </small>
               <small v-else>
                 Desligado: as comandas ficam na lista "Comandas para Enviar" para você enviar quando quiser.
@@ -67,7 +67,7 @@
       <section v-if="mostrarLista" class="comandas-card" aria-labelledby="titulo-comandas">
         <div class="comandas-topo">
           <h2 id="titulo-comandas" class="comandas-titulo">
-            Comandas para Enviar
+            {{ automatica ? 'Comandas não Enviadas' : 'Comandas para Enviar' }}
             <span v-if="pendentes.length" class="contador">{{ pendentes.length }}</span>
           </h2>
           <button
@@ -78,8 +78,8 @@
         </div>
 
         <p v-if="automatica" class="aviso">
-          O envio automático está ligado, mas estas comandas não puderam ser enviadas.
-          Veja o motivo em cada uma e envie novamente.
+          O envio automático está ligado. Estas comandas não foram entregues:
+          veja o motivo em cada uma e envie novamente.
         </p>
         <p v-if="!conectado && pendentes.length" class="aviso aviso-alerta">
           <Icone nome="alerta" /> O WhatsApp não está conectado. Escaneie o QR code ao lado para poder enviar.
