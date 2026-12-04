@@ -10,6 +10,7 @@ Fluxo:
   enviá-los pela lista "Comandas para Enviar".
 """
 import logging
+import unicodedata
 from datetime import datetime, timezone
 from typing import List, Optional
 
@@ -99,8 +100,41 @@ def marcar_enviada(db: Session, pacote_id: int) -> None:
     for item in itens:
         item.enviado_em = agora
         item.ultimo_erro = None
-    if itens:
-        db.commit()
+    if not itens:
+        # Envio feito direto pelo pacote, sem item na fila: registra no histórico.
+        db.add(ComandaWhatsapp(pacote_id=pacote_id, enviado_em=agora))
+    db.commit()
+
+
+def _normalizar(texto: Optional[str]) -> str:
+    sem_acento = unicodedata.normalize("NFD", texto or "")
+    return "".join(c for c in sem_acento if unicodedata.category(c) != "Mn").lower().strip()
+
+
+def buscar_enviadas(db: Session, busca: str, limite: int = 50) -> List[ComandaWhatsapp]:
+    """
+    Histórico de comandas já enviadas por WhatsApp, das mais recentes para as mais
+    antigas, filtrado pelo nome do cliente ou do pet (sem diferenciar acento/maiúscula).
+    """
+    termo = _normalizar(busca)
+    if not termo:
+        return []
+    itens = (
+        db.query(ComandaWhatsapp)
+        .options(
+            joinedload(ComandaWhatsapp.pacote).joinedload(Pacote.cachorro).joinedload(Cachorro.cliente),
+        )
+        .filter(ComandaWhatsapp.enviado_em.isnot(None))
+        .order_by(ComandaWhatsapp.enviado_em.desc(), ComandaWhatsapp.id.desc())
+        .all()
+    )
+    achados = [
+        i for i in itens
+        if i.pacote and (
+            termo in _normalizar(i.pacote.cliente_nome) or termo in _normalizar(i.pacote.pet_nome)
+        )
+    ]
+    return achados[:limite]
 
 
 def enviar_item(db: Session, item: ComandaWhatsapp) -> None:

@@ -570,3 +570,33 @@ def test_erros_do_whatsapp_sao_traduzidos_sem_detalhe_tecnico():
         msg = str(whatsapp_service._erro_amigavel("enviar a mensagem", httpx.Response(codigo, text='{"x": 1}')))
         assert trecho in msg
         assert str(codigo) not in msg and "{" not in msg
+
+
+def test_historico_de_comandas_enviadas_busca_por_cliente_ou_pet(zap_enviados):
+    enviado = _pacote_fechado_whatsapp(nome_pet="Pipóca")
+    _pacote_fechado_whatsapp(nome_pet="Toby")  # fica pendente: não é histórico
+    item = next(i for i in client.get("/api/v1/whatsapp/comandas-pendentes").json() if i["pacote_id"] == enviado)
+    assert client.post(f"/api/v1/whatsapp/comandas-pendentes/{item['id']}/enviar").status_code == 200
+
+    # Busca pelo pet, sem acento e em maiúsculas
+    r = client.get("/api/v1/whatsapp/comandas-enviadas", params={"busca": "PIPOCA"}).json()
+    assert [h["pacote_id"] for h in r] == [enviado]
+    assert r[0]["pet_nome"] == "Pipóca" and r[0]["enviado_em"]
+
+    # Busca pelo cliente: só a enviada aparece, a pendente não
+    r = client.get("/api/v1/whatsapp/comandas-enviadas", params={"busca": "cliente zap"}).json()
+    assert [h["pacote_id"] for h in r] == [enviado]
+
+    # Sem termo ou sem resultado: lista vazia
+    assert client.get("/api/v1/whatsapp/comandas-enviadas").json() == []
+    assert client.get("/api/v1/whatsapp/comandas-enviadas", params={"busca": "zzz"}).json() == []
+
+
+def test_historico_inclui_envio_feito_pelo_botao_do_pacote(zap_enviados):
+    """Cliente de comanda impressa: não entra na fila, mas o envio manual vai para o histórico."""
+    pacote_id = _pacote_fechado_whatsapp(nome_pet="Thor", envio="impresso")
+    assert client.get("/api/v1/whatsapp/comandas-enviadas", params={"busca": "thor"}).json() == []
+    assert client.post(f"/api/v1/pacotes/{pacote_id}/enviar-comanda").status_code == 200
+    r = client.get("/api/v1/whatsapp/comandas-enviadas", params={"busca": "thor"}).json()
+    assert [h["pacote_id"] for h in r] == [pacote_id]
+    assert client.get("/api/v1/whatsapp/comandas-pendentes").json() == []

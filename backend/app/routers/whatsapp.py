@@ -84,6 +84,23 @@ def listar_comandas_pendentes(db: Session = Depends(get_db)):
     ]
 
 
+@router.get("/comandas-enviadas")
+def buscar_comandas_enviadas(busca: str = "", db: Session = Depends(get_db)):
+    """Histórico de comandas enviadas por WhatsApp, buscando por cliente ou pet."""
+    itens = comanda_whatsapp_service.buscar_enviadas(db, busca)
+    return [
+        {
+            "id": item.id,
+            "pacote_id": item.pacote_id,
+            "cliente_nome": item.pacote.cliente_nome,
+            "pet_nome": item.pacote.pet_nome,
+            "total": item.pacote.valor_cobrado,
+            "enviado_em": item.enviado_em,
+        }
+        for item in itens
+    ]
+
+
 @router.post("/comandas-pendentes/{comanda_id}/enviar")
 def enviar_comanda_pendente(comanda_id: int, db: Session = Depends(get_db)):
     """

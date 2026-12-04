@@ -61,6 +61,35 @@
             <Icone nome="alerta" /> {{ erroConfig }}
           </p>
         </div>
+
+        <!-- Histórico de comandas enviadas: só a busca; o resultado aparece abaixo ao digitar -->
+        <div class="historico">
+          <div class="search-box">
+            <span class="search-icon"><Icone nome="busca" /></span>
+            <input
+              v-model="buscaHistorico"
+              type="text"
+              class="search-input"
+              placeholder="Histórico de comandas enviadas: cliente ou pet..."
+              aria-label="Buscar histórico de comandas enviadas por cliente ou pet"
+            />
+            <button v-if="buscaHistorico" @click="buscaHistorico = ''" class="search-clear" title="Limpar busca" aria-label="Limpar busca"><Icone nome="fechar" /></button>
+          </div>
+
+          <template v-if="buscaHistorico.trim()">
+            <p v-if="erroHistorico" class="msg-erro" role="alert"><Icone nome="alerta" /> {{ erroHistorico }}</p>
+            <p v-else-if="buscandoHistorico && !historico.length" class="historico-vazio">Buscando...</p>
+            <p v-else-if="!historico.length" class="historico-vazio">Nenhuma comanda enviada encontrada.</p>
+            <ul v-else class="historico-lista">
+              <li v-for="h in historico" :key="h.id" class="historico-item">
+                <div class="historico-nome">{{ h.cliente_nome }} <span class="historico-pet">· {{ h.pet_nome }}</span></div>
+                <div class="historico-meta">
+                  <Icone nome="check" /> Enviada em {{ formatarDataHora(h.enviado_em) }} · R$ {{ formatarValor(h.total) }}
+                </div>
+              </li>
+            </ul>
+          </template>
+        </div>
       </div>
 
       <!-- ── Coluna direita: Comandas para Enviar ── -->
@@ -217,6 +246,33 @@ const resumo = ref(null)
 // A lista aparece com o envio automático desligado; com ele ligado, só se
 // houver comandas que falharam e continuam pendentes.
 const mostrarLista = computed(() => configCarregada.value && (!automatica.value || pendentes.value.length > 0))
+// ── Histórico de comandas enviadas (busca por cliente ou pet) ──
+const buscaHistorico = ref('')
+const historico = ref([])
+const buscandoHistorico = ref(false)
+const erroHistorico = ref(null)
+let temporizadorHistorico = null
+let buscaHistoricoSeq = 0
+
+watch(buscaHistorico, (valor) => {
+  clearTimeout(temporizadorHistorico)
+  erroHistorico.value = null
+  const termo = valor.trim()
+  if (!termo) { historico.value = []; buscandoHistorico.value = false; buscaHistoricoSeq++; return }
+  buscandoHistorico.value = true
+  temporizadorHistorico = setTimeout(async () => {
+    const minha = ++buscaHistoricoSeq
+    try {
+      const resp = await whatsappApi.buscarComandasEnviadas(termo)
+      if (minha === buscaHistoricoSeq) historico.value = resp.data
+    } catch {
+      if (minha === buscaHistoricoSeq) { historico.value = []; erroHistorico.value = 'Não foi possível buscar o histórico. Tente novamente.' }
+    } finally {
+      if (minha === buscaHistoricoSeq) buscandoHistorico.value = false
+    }
+  }, 300)
+})
+
 const busca = ref('')
 const normalizar = (t) => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
 // Lista exibida: filtra por nome do cliente ou do pet (sem diferenciar acentos/maiúsculas).
@@ -246,6 +302,12 @@ function formatarValor(valor) {
 }
 function formatarData(iso) {
   return iso ? new Date(iso).toLocaleDateString('pt-BR') : ''
+}
+function formatarDataHora(iso) {
+  if (!iso) return ''
+  // O servidor devolve UTC sem fuso explícito em alguns bancos: assume UTC.
+  const d = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(iso) ? iso : iso + 'Z')
+  return d.toLocaleDateString('pt-BR') + ' às ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 }
 const esperar = (ms) => new Promise(resolve => setTimeout(resolve, ms))
 
@@ -382,6 +444,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   if (intervalo) clearInterval(intervalo)
+  clearTimeout(temporizadorHistorico)
 })
 </script>
 
@@ -498,6 +561,14 @@ onUnmounted(() => {
 }
 .resumo-falha { color: var(--vermelho); background: var(--vermelho-bg); }
 
+.historico { margin-top: 0; }
+.historico-vazio { margin: 0.7rem 0.2rem 0; font-size: 0.85rem; color: var(--text-muted); }
+.historico-lista { list-style: none; margin: 0.6rem 0 0; padding: 0; }
+.historico-item { padding: 0.6rem 0.2rem; border-bottom: 1px solid var(--creme-escuro); }
+.historico-item:last-child { border-bottom: none; }
+.historico-nome { font-weight: 700; color: var(--marrom); font-size: 0.92rem; }
+.historico-pet { font-weight: 400; color: var(--text); }
+.historico-meta { display: flex; align-items: center; gap: 0.3rem; font-size: 0.8rem; color: var(--verde, #5c7a3e); margin-top: 0.15rem; }
 .busca-comandas { max-width: none; margin-bottom: 0.9rem; }
 .barra-selecao {
   display: flex; align-items: center; justify-content: space-between; gap: 1rem;

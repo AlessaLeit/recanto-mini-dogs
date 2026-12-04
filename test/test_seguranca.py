@@ -21,6 +21,7 @@ ROTAS_PROTEGIDAS = [
     "/api/v1/whatsapp/status",
     "/api/v1/whatsapp/configuracoes",
     "/api/v1/whatsapp/comandas-pendentes",
+    "/api/v1/whatsapp/comandas-enviadas",
     "/api/v1/comandas-impressao/pendentes",
     "/api/v1/creditos/",
 ]
