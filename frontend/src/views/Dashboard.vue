@@ -47,7 +47,7 @@
         </div>
 
         <div class="card">
-          <div class="card-title"><span class="card-title-bar"></span>📅 Calendário de Banhos</div>
+          <div class="card-title"><span class="card-title-bar"></span>Calendário de Banhos</div>
           <CalendarioMes :banhos="agendamentosStore.agendamentosDashboard" @data-selecionada="onDataSelecionada" />
         </div>
       </div>
@@ -55,7 +55,7 @@
       <div class="dashboard-col-right">
         <div class="card card-agendamentos">
           <div class="card-header-row">
-            <div class="card-title" style="margin-bottom:0"><span class="card-title-bar"></span>📋 Agendamentos — {{ formatarData(dataSelecionada) }}</div>
+            <div class="card-title" style="margin-bottom:0"><span class="card-title-bar"></span>Agendamentos — {{ formatarData(dataSelecionada) }}</div>
             <div class="ag-header-actions">
               <label class="sr-only" for="filtro-turno">Filtrar por turno</label>
               <select id="filtro-turno" v-model="turnoFiltro" @change="carregarAgendamentos()" class="select-turno">
@@ -98,7 +98,7 @@
 
     <div class="card">
       <div class="card-title">
-        <span class="card-title-bar"></span>✅ Pacotes Fechados — {{ formatarData(dataSelecionada) }}
+        <span class="card-title-bar"></span>Pacotes Fechados — {{ formatarData(dataSelecionada) }}
       </div>
       <div v-if="pacotesFechadosHoje.length === 0" class="empty-state">
         Nenhum pacote se encerra nesta data
@@ -115,7 +115,7 @@
     </div>
 
     <div class="card">
-      <div class="card-title"><span class="card-title-bar"></span>📦 Pacotes em Aberto</div>
+      <div class="card-title"><span class="card-title-bar"></span>Pacotes em Aberto</div>
       <div v-if="pacotesEmAberto.length === 0" class="empty-state">
         Nenhum pacote em aberto
       </div>
@@ -132,7 +132,7 @@
 
     <div class="card">
       <div class="card-title">
-        <span class="card-title-bar"></span>⚠️ Pacotes Atrasados
+        <span class="card-title-bar"></span>Pacotes Atrasados
         <span v-if="pacotesAtrasados.length" class="contador-atrasados">
           {{ pacotesAtrasados.length }}
         </span>
@@ -165,9 +165,9 @@
         <div class="form-group" v-if="!edicaoMultiPet">
           <label for="edit-status">Status</label>
           <select id="edit-status" v-model="agEdit.status_presenca">
-            <option value="pendente">🟡 Pendente</option>
-            <option value="concluido">🟢 Concluído</option>
-            <option value="faltou">🔴 Faltou</option>
+            <option value="pendente">Pendente</option>
+            <option value="concluido">Concluído</option>
+            <option value="faltou">Faltou</option>
           </select>
         </div>
 
@@ -178,16 +178,16 @@
           <div class="presencas-grid">
             <div class="presenca-pet" v-for="cachorro in agEdit.cachorros" :key="cachorro.id">
               <div class="presenca-pet-topo">
-                <span class="presenca-pet-nome">🐶 {{ cachorro.nome }}</span>
+                <span class="presenca-pet-nome">{{ cachorro.nome }}</span>
                 <span class="presenca-pet-valor">R$ {{ formatarValor(cachorro.valor) }}</span>
               </div>
               <label class="sr-only" :for="'edit-status-pet-' + cachorro.id">
                 Status de presença de {{ cachorro.nome }}
               </label>
               <select :id="'edit-status-pet-' + cachorro.id" v-model="agEdit.presencas[cachorro.id]">
-                <option value="pendente">🟡 Pendente</option>
-                <option value="concluido">🟢 Concluído</option>
-                <option value="faltou">🔴 Faltou</option>
+                <option value="pendente">Pendente</option>
+                <option value="concluido">Concluído</option>
+                <option value="faltou">Faltou</option>
               </select>
             </div>
           </div>
