@@ -326,7 +326,7 @@ def enviar_comanda_manual(pacote_id: int, db: Session = Depends(get_db)):
     except whatsapp_service.WhatsAppNaoConfigurado:
         raise HTTPException(status_code=503, detail="Integração com WhatsApp não configurada.")
     except whatsapp_service.WhatsAppError as e:
-        raise HTTPException(status_code=502, detail=f"Falha ao enviar comanda: {e}")
+        raise HTTPException(status_code=502, detail=str(e))
 
     # Se a comanda estava na lista "Comandas para Enviar", dá baixa nela.
     comanda_whatsapp_service.marcar_enviada(db, pacote.id)

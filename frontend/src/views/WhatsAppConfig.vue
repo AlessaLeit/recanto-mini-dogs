@@ -101,6 +101,18 @@
         <div v-else-if="!pendentes.length" class="empty-state">Nenhuma comanda aguardando envio.</div>
 
         <template v-else>
+          <div class="search-box busca-comandas">
+            <span class="search-icon"><Icone nome="busca" /></span>
+            <input
+              v-model="busca"
+              type="text"
+              class="search-input"
+              placeholder="Buscar por cliente ou pet..."
+              aria-label="Buscar comandas por nome do cliente ou do pet"
+            />
+            <button v-if="busca" @click="busca = ''" class="search-clear" title="Limpar busca" aria-label="Limpar busca"><Icone nome="fechar" /></button>
+          </div>
+
           <div class="barra-selecao">
             <label class="check-linha">
               <input
@@ -124,9 +136,10 @@
             </button>
           </div>
 
-          <ul class="lista-comandas">
+          <div v-if="!filtradas.length" class="empty-state">Nenhuma comanda encontrada para "{{ busca }}".</div>
+          <ul v-else class="lista-comandas">
             <li
-              v-for="item in pendentes"
+              v-for="item in filtradas"
               :key="item.id"
               class="comanda-item"
               :class="{ marcada: selecionadas.includes(item.id), 'com-erro': mensagemErro(item) }"
@@ -173,7 +186,7 @@
 
 <script setup>
 import Icone from '../components/Icone.vue'
-import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
+import { ref, reactive, computed, watch, onMounted, onUnmounted } from 'vue'
 import whatsappApi from '../api/whatsapp'
 
 // Pausa entre uma comanda e a próxima no envio em lote: evita rajada de
@@ -204,7 +217,22 @@ const resumo = ref(null)
 // A lista aparece com o envio automático desligado; com ele ligado, só se
 // houver comandas que falharam e continuam pendentes.
 const mostrarLista = computed(() => configCarregada.value && (!automatica.value || pendentes.value.length > 0))
-const enviaveis = computed(() => pendentes.value.filter(i => !i.sem_whatsapp))
+const busca = ref('')
+const normalizar = (t) => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
+// Lista exibida: filtra por nome do cliente ou do pet (sem diferenciar acentos/maiúsculas).
+const filtradas = computed(() => {
+  const termo = normalizar(busca.value)
+  if (!termo) return pendentes.value
+  return pendentes.value.filter(i =>
+    normalizar(i.cliente_nome).includes(termo) || normalizar(i.pet_nome).includes(termo)
+  )
+})
+// "Selecionar todas" e o envio em lote valem só para o que está visível na busca.
+const enviaveis = computed(() => filtradas.value.filter(i => !i.sem_whatsapp))
+watch(filtradas, (lista) => {
+  const visiveis = new Set(lista.map(i => i.id))
+  selecionadas.value = selecionadas.value.filter(id => visiveis.has(id))
+})
 const todasMarcadas = computed(() =>
   enviaveis.value.length > 0 && enviaveis.value.every(i => selecionadas.value.includes(i.id))
 )
@@ -470,6 +498,7 @@ onUnmounted(() => {
 }
 .resumo-falha { color: var(--vermelho); background: var(--vermelho-bg); }
 
+.busca-comandas { max-width: none; margin-bottom: 0.9rem; }
 .barra-selecao {
   display: flex; align-items: center; justify-content: space-between; gap: 1rem;
   padding: 0.6rem 0; border-bottom: 2px solid var(--creme-escuro); margin-bottom: 0.5rem;
@@ -512,4 +541,22 @@ onUnmounted(() => {
   vertical-align: -0.1em; margin-right: 0.3rem;
 }
 @keyframes girar { to { transform: rotate(360deg); } }
+.search-box { position: relative; display: flex; align-items: center; }
+.search-icon { position: absolute; left: 0.75rem; font-size: 0.9rem; opacity: 0.6; pointer-events: none; }
+.search-input {
+  width: 100%;
+  padding: 0.6rem 2rem 0.6rem 2.2rem;
+  border: 2px solid var(--creme-escuro); border-radius: 8px;
+  background: var(--creme); color: var(--text); font-size: 0.9rem;
+  box-sizing: border-box;
+  transition: border-color 0.15s;
+}
+.search-input:focus { border-color: var(--dourado); outline: none; }
+.search-clear {
+  position: absolute; right: 0.6rem;
+  border: none; background: none; cursor: pointer;
+  color: var(--text-muted); font-size: 0.85rem; font-weight: 700;
+  padding: 0.2rem; line-height: 1; display: flex;
+}
+.search-clear:hover { color: var(--marrom); }
 </style>

@@ -547,3 +547,26 @@ def test_whatsapp_botao_do_pacote_da_baixa_na_lista(zap_enviados):
     assert client.post(f"/api/v1/pacotes/{pacote_id}/enviar-comanda").status_code == 200
     assert client.get("/api/v1/whatsapp/comandas-pendentes").json() == []
     assert len(zap_enviados) == 1
+
+
+def test_erros_do_whatsapp_sao_traduzidos_sem_detalhe_tecnico():
+    """O usuário vê só o motivo em português, sem código HTTP nem JSON."""
+    import httpx
+    from app.services import whatsapp_service
+
+    inexistente_real = httpx.Response(400, json={
+        "status": 400, "error": "Bad Request",
+        "response": {"message": [{"jid": "5547999999999@s.whatsapp.net", "exists": False, "number": "5547999999999"}]},
+    })
+    assert str(whatsapp_service._erro_amigavel("enviar", inexistente_real)) == "Número não existe no WhatsApp."
+
+    casos = {
+        401: "autorização",
+        404: "não está conectado",
+        500: "indisponível",
+        422: "Tente novamente",
+    }
+    for codigo, trecho in casos.items():
+        msg = str(whatsapp_service._erro_amigavel("enviar a mensagem", httpx.Response(codigo, text='{"x": 1}')))
+        assert trecho in msg
+        assert str(codigo) not in msg and "{" not in msg

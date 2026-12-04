@@ -10,6 +10,7 @@ Todas as chamadas HTTP são best-effort: falhas aqui nunca devem derrubar o
 fluxo principal do app (ex.: fechar um pacote continua funcionando mesmo se
 o WhatsApp estiver desconectado).
 """
+import functools
 import logging
 import re
 from typing import Any, Dict, Optional
@@ -27,6 +28,42 @@ class WhatsAppNaoConfigurado(Exception):
 
 class WhatsAppError(Exception):
     """Levantada quando a chamada ao Evolution API falha."""
+
+
+def _erro_amigavel(acao: str, resp: httpx.Response) -> "WhatsAppError":
+    """
+    Converte uma resposta de erro do Evolution API numa mensagem curta e clara para
+    o usuário (sem código HTTP nem JSON). O detalhe técnico vai só para o log.
+    """
+    logger.warning("Evolution API (%s): %s %s", acao, resp.status_code, resp.text[:500])
+    corpo = (resp.text or "").lower()
+    if (
+        re.search(r'"exists"\s*:\s*false', corpo)
+        or "nao existe" in corpo
+        or "não existe" in corpo
+        or "not exist" in corpo
+        or "not registered" in corpo
+    ):
+        return WhatsAppError("Número não existe no WhatsApp.")
+    if resp.status_code in (401, 403):
+        return WhatsAppError("O sistema não tem autorização para usar o WhatsApp. Avise o suporte.")
+    if resp.status_code == 404:
+        return WhatsAppError("O WhatsApp não está conectado. Conecte pelo QR Code e tente novamente.")
+    if resp.status_code >= 500:
+        return WhatsAppError("O serviço de WhatsApp está indisponível no momento. Tente novamente em instantes.")
+    return WhatsAppError(f"Não foi possível {acao}. Tente novamente.")
+
+
+def _traduzir_falhas_de_rede(func):
+    """Falhas de rede/timeout viram uma mensagem simples, sem detalhes técnicos."""
+    @functools.wraps(func)
+    def interno(*args, **kwargs):
+        try:
+            return func(*args, **kwargs)
+        except httpx.HTTPError as e:
+            logger.warning("Evolution API (%s): erro de comunicação: %s", func.__name__, e)
+            raise WhatsAppError("Não foi possível se comunicar com o WhatsApp. Tente novamente.") from e
+    return interno
 
 
 def _client() -> httpx.Client:
@@ -59,6 +96,7 @@ def normalizar_numero(numero: str) -> str:
     return digitos
 
 
+@_traduzir_falhas_de_rede
 def garantir_instancia() -> Dict[str, Any]:
     """
     Cria a instância no Evolution API caso ainda não exista. Idempotente:
@@ -75,17 +113,18 @@ def garantir_instancia() -> Dict[str, Any]:
         )
         # 403/400 aqui geralmente significa "instância já existe" - não é erro fatal.
         if resp.status_code not in (200, 201, 400, 403):
-            raise WhatsAppError(f"Falha ao criar instância: {resp.status_code} {resp.text}")
+            raise _erro_amigavel("preparar a conexão com o WhatsApp", resp)
         return {"status_code": resp.status_code}
 
 
+@_traduzir_falhas_de_rede
 def obter_qrcode() -> Dict[str, Any]:
     """Retorna o QR code (base64) para conectar o WhatsApp, se ainda não conectado."""
     garantir_instancia()
     with _client() as client:
         resp = client.get(f"/instance/connect/{_instance()}")
         if resp.status_code != 200:
-            raise WhatsAppError(f"Falha ao obter QR code: {resp.status_code} {resp.text}")
+            raise _erro_amigavel("obter o QR Code do WhatsApp", resp)
         data = resp.json()
         # Evolution API retorna 'base64' (data:image/png;base64,...) quando desconectado,
         # ou dados de instância já conectada (sem QR) quando já autenticado.
@@ -96,6 +135,7 @@ def obter_qrcode() -> Dict[str, Any]:
         }
 
 
+@_traduzir_falhas_de_rede
 def obter_status() -> Dict[str, Any]:
     """Consulta o estado de conexão da instância (open, connecting, close)."""
     with _client() as client:
@@ -103,12 +143,13 @@ def obter_status() -> Dict[str, Any]:
         if resp.status_code == 404:
             return {"state": "not_created"}
         if resp.status_code != 200:
-            raise WhatsAppError(f"Falha ao consultar status: {resp.status_code} {resp.text}")
+            raise _erro_amigavel("consultar a conexão do WhatsApp", resp)
         data = resp.json()
         estado = data.get("instance", {}).get("state") or data.get("state")
         return {"state": estado, "raw": data}
 
 
+@_traduzir_falhas_de_rede
 def enviar_texto(numero: str, texto: str) -> Dict[str, Any]:
     """Envia uma mensagem de texto simples via WhatsApp."""
     numero_normalizado = normalizar_numero(numero)
@@ -121,7 +162,7 @@ def enviar_texto(numero: str, texto: str) -> Dict[str, Any]:
             json={"number": numero_normalizado, "text": texto},
         )
         if resp.status_code not in (200, 201):
-            raise WhatsAppError(f"Falha ao enviar mensagem: {resp.status_code} {resp.text}")
+            raise _erro_amigavel("enviar a mensagem pelo WhatsApp", resp)
         return resp.json()
 
 

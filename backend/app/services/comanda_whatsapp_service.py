@@ -128,10 +128,10 @@ def enviar_item(db: Session, item: ComandaWhatsapp) -> None:
         except whatsapp_service.WhatsAppNaoConfigurado:
             erro = HTTPException(status_code=503, detail="Integração com WhatsApp não configurada.")
         except whatsapp_service.WhatsAppError as e:
-            erro = HTTPException(status_code=502, detail=f"Falha ao enviar comanda: {e}")
+            erro = HTTPException(status_code=502, detail=str(e))
         except Exception as e:  # rede, timeout etc.
             logger.warning("Falha inesperada ao enviar comanda (pacote %s): %s", item.pacote_id, e)
-            erro = HTTPException(status_code=502, detail="Falha ao enviar comanda: erro de comunicação com o WhatsApp.")
+            erro = HTTPException(status_code=502, detail="Não foi possível se comunicar com o WhatsApp. Tente novamente.")
 
     if erro is not None:
         item.ultimo_erro = str(erro.detail)[:500]
