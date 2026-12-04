@@ -407,3 +407,143 @@ def test_fechar_pacote_exige_todos_os_banhos_resolvidos():
     for ag in ags[1:]:
         client.put(f"/api/v1/agendamentos/{ag['id']}", json={"status_presenca": "faltou"})
     assert client.get(f"/api/v1/pacotes/{p['id']}").json()["fechado"] is True
+
+
+# --- Comandas por WhatsApp: envio automático ligado/desligado + lista "Comandas para Enviar" ---
+
+def _pacote_fechado_whatsapp(nome_pet="Bolt", whatsapp="(47) 98868-6391", envio="whatsapp"):
+    """Cria cliente + pet + pacote e resolve todos os banhos (o pacote fecha sozinho)."""
+    corpo = {"nome": "Cliente Zap", "envio_comanda": envio}
+    if whatsapp:
+        corpo["whatsapp"] = whatsapp
+    c = client.post("/api/v1/clientes/", json=corpo).json()
+    d = client.post("/api/v1/cachorros/", json={"cliente_id": c["id"], "nome": nome_pet, "porte": "medio"}).json()
+    p = client.post("/api/v1/pacotes/", json={
+        "cachorro_id": d["id"], "tipo_plano": "quinzenal", "dia_da_semana": "terca",
+        "valor_banho_base": 60, "valor_cobrado": 120}).json()
+    for ag in client.get(f"/api/v1/pacotes/{p['id']}/agendamentos").json():
+        client.put(f"/api/v1/agendamentos/{ag['id']}", json={"status_presenca": "concluido"})
+    assert client.get(f"/api/v1/pacotes/{p['id']}").json()["fechado"] is True
+    return p["id"]
+
+
+@pytest.fixture
+def zap_enviados(monkeypatch):
+    """Substitui o envio real: guarda (numero, texto) de cada mensagem enviada."""
+    from app.services import whatsapp_service
+    enviados = []
+    monkeypatch.setattr(whatsapp_service, "enviar_texto", lambda numero, texto: enviados.append((numero, texto)) or {})
+    return enviados
+
+
+def test_whatsapp_configuracao_automatica_comeca_desligada_e_persiste():
+    assert client.get("/api/v1/whatsapp/configuracoes").json() == {"comanda_automatica": False}
+    assert client.put("/api/v1/whatsapp/configuracoes", json={"comanda_automatica": True}).json() == {"comanda_automatica": True}
+    assert client.get("/api/v1/whatsapp/configuracoes").json()["comanda_automatica"] is True
+    assert client.put("/api/v1/whatsapp/configuracoes", json={"comanda_automatica": False}).json()["comanda_automatica"] is False
+    assert client.put("/api/v1/whatsapp/configuracoes", json={"comanda_automatica": "talvez"}).status_code == 422
+
+
+def test_whatsapp_automatico_desligado_comanda_fica_na_lista_ate_enviar(zap_enviados):
+    pacote_id = _pacote_fechado_whatsapp()
+    assert zap_enviados == []  # nada saiu sozinho
+
+    lista = client.get("/api/v1/whatsapp/comandas-pendentes").json()
+    assert len(lista) == 1
+    item = lista[0]
+    assert item["pacote_id"] == pacote_id
+    assert item["cliente_nome"] == "Cliente Zap" and item["pet_nome"] == "Bolt"
+    assert item["sem_whatsapp"] is False
+
+    r = client.post(f"/api/v1/whatsapp/comandas-pendentes/{item['id']}/enviar")
+    assert r.status_code == 200, r.text
+    assert len(zap_enviados) == 1 and "Comanda" in zap_enviados[0][1]
+    assert client.get("/api/v1/whatsapp/comandas-pendentes").json() == []
+
+    # Não envia duas vezes a mesma comanda
+    assert client.post(f"/api/v1/whatsapp/comandas-pendentes/{item['id']}/enviar").status_code == 409
+    assert len(zap_enviados) == 1
+
+
+def test_whatsapp_automatico_ligado_envia_ao_fechar(zap_enviados):
+    client.put("/api/v1/whatsapp/configuracoes", json={"comanda_automatica": True})
+    _pacote_fechado_whatsapp()
+    assert len(zap_enviados) == 1
+    assert client.get("/api/v1/whatsapp/comandas-pendentes").json() == []
+
+
+def test_whatsapp_automatico_com_falha_deixa_na_lista_com_o_motivo(monkeypatch):
+    from app.services import whatsapp_service
+
+    def falha(numero, texto):
+        raise whatsapp_service.WhatsAppError("WhatsApp desconectado")
+
+    monkeypatch.setattr(whatsapp_service, "enviar_texto", falha)
+    client.put("/api/v1/whatsapp/configuracoes", json={"comanda_automatica": True})
+    _pacote_fechado_whatsapp()  # fecha normalmente mesmo com o envio falhando
+
+    lista = client.get("/api/v1/whatsapp/comandas-pendentes").json()
+    assert len(lista) == 1 and "desconectado" in lista[0]["ultimo_erro"]
+
+    # Reenvio manual depois que o WhatsApp voltou
+    enviados = []
+    monkeypatch.setattr(whatsapp_service, "enviar_texto", lambda n, t: enviados.append(n) or {})
+    assert client.post(f"/api/v1/whatsapp/comandas-pendentes/{lista[0]['id']}/enviar").status_code == 200
+    assert len(enviados) == 1
+    assert client.get("/api/v1/whatsapp/comandas-pendentes").json() == []
+
+
+def test_whatsapp_envio_em_lote_um_por_vez_falha_de_um_nao_impede_os_outros(monkeypatch):
+    from app.services import whatsapp_service
+    for nome in ("Rex", "Mel", "Thor"):
+        _pacote_fechado_whatsapp(nome_pet=nome)
+    lista = client.get("/api/v1/whatsapp/comandas-pendentes").json()
+    assert [i["pet_nome"] for i in lista] == ["Rex", "Mel", "Thor"]  # mais antigas primeiro
+
+    ordem = []
+
+    def enviar(numero, texto):
+        pet = next(p for p in ("Rex", "Mel", "Thor") if p in texto)
+        ordem.append(pet)
+        if pet == "Mel":
+            raise whatsapp_service.WhatsAppError("número inválido")
+        return {}
+
+    monkeypatch.setattr(whatsapp_service, "enviar_texto", enviar)
+    codigos = [client.post(f"/api/v1/whatsapp/comandas-pendentes/{i['id']}/enviar").status_code for i in lista]
+    assert codigos == [200, 502, 200]
+    assert ordem == ["Rex", "Mel", "Thor"]
+    restantes = client.get("/api/v1/whatsapp/comandas-pendentes").json()
+    assert [i["pet_nome"] for i in restantes] == ["Mel"] and "inválido" in restantes[0]["ultimo_erro"]
+
+
+def test_whatsapp_cliente_impresso_nao_entra_na_lista_do_whatsapp(zap_enviados):
+    _pacote_fechado_whatsapp(envio="impresso")
+    assert client.get("/api/v1/whatsapp/comandas-pendentes").json() == []
+    assert len(client.get("/api/v1/comandas-impressao/pendentes").json()) == 1
+    assert zap_enviados == []
+
+
+def test_whatsapp_cliente_sem_numero_aparece_marcado_e_nao_envia(zap_enviados):
+    _pacote_fechado_whatsapp(whatsapp=None)
+    item = client.get("/api/v1/whatsapp/comandas-pendentes").json()[0]
+    assert item["sem_whatsapp"] is True
+    r = client.post(f"/api/v1/whatsapp/comandas-pendentes/{item['id']}/enviar")
+    assert r.status_code == 400 and "WhatsApp" in r.json()["detail"]
+    assert zap_enviados == []
+
+
+def test_whatsapp_pacote_reaberto_sai_da_lista_e_volta_ao_fechar_sem_duplicar(zap_enviados):
+    pacote_id = _pacote_fechado_whatsapp()
+    assert len(client.get("/api/v1/whatsapp/comandas-pendentes").json()) == 1
+    client.patch(f"/api/v1/pacotes/{pacote_id}/reabrir")
+    assert client.get("/api/v1/whatsapp/comandas-pendentes").json() == []
+    client.patch(f"/api/v1/pacotes/{pacote_id}/fechar")
+    assert len(client.get("/api/v1/whatsapp/comandas-pendentes").json()) == 1
+
+
+def test_whatsapp_botao_do_pacote_da_baixa_na_lista(zap_enviados):
+    pacote_id = _pacote_fechado_whatsapp()
+    assert client.post(f"/api/v1/pacotes/{pacote_id}/enviar-comanda").status_code == 200
+    assert client.get("/api/v1/whatsapp/comandas-pendentes").json() == []
+    assert len(zap_enviados) == 1

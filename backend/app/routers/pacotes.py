@@ -10,7 +10,7 @@ from datetime import date
 from app.database import get_db
 from app import models, schemas
 from app.services.pacote_service import PacoteService, gerar_datas_ciclo
-from app.services import whatsapp_service, comanda_service
+from app.services import whatsapp_service, comanda_service, comanda_whatsapp_service
 from app.auth import get_current_user
 
 router = APIRouter(
@@ -328,6 +328,8 @@ def enviar_comanda_manual(pacote_id: int, db: Session = Depends(get_db)):
     except whatsapp_service.WhatsAppError as e:
         raise HTTPException(status_code=502, detail=f"Falha ao enviar comanda: {e}")
 
+    # Se a comanda estava na lista "Comandas para Enviar", dá baixa nela.
+    comanda_whatsapp_service.marcar_enviada(db, pacote.id)
     return {"enviado": True}
 
 @router.delete("/{pacote_id}", status_code=status.HTTP_204_NO_CONTENT)

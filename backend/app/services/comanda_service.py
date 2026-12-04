@@ -2,7 +2,9 @@
 Serviço de despacho e impressão de comandas (pacote fechado).
 
 Ao fechar um pacote:
-- Cliente com envio_comanda='whatsapp' -> envia a mensagem via Evolution API.
+- Cliente com envio_comanda='whatsapp' -> a comanda entra na fila de WhatsApp e
+  é enviada na hora (se o envio automático estiver ligado) ou fica na lista
+  "Comandas para Enviar" (ver comanda_whatsapp_service).
 - Cliente com envio_comanda='impresso' -> entra na fila de impressão
   (tabela ComandaImpressao), acumulando até o dono gerar o PDF em lote.
 """
@@ -18,7 +20,7 @@ from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas
 
 from app.models import ComandaImpressao, Pacote, Cachorro
-from app.services import whatsapp_service
+from app.services import comanda_whatsapp_service
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +52,7 @@ def processar_fechamento(db: Session, pacote: Pacote) -> None:
         return
 
     if cliente.envio_comanda == "whatsapp":
-        whatsapp_service.enviar_comanda_se_configurado(pacote)
+        comanda_whatsapp_service.processar_fechamento(db, pacote)
     else:
         try:
             db.add(ComandaImpressao(pacote_id=pacote.id))

@@ -219,21 +219,3 @@ def formatar_comanda_mensagem(pacote) -> str:
     linhas.append("")
     linhas.append(f"💰 *Total: R$ {dados['total']:.2f}*".replace(".", ","))
     return "\n".join(linhas)
-
-
-def enviar_comanda_se_configurado(pacote) -> None:
-    """
-    Envia a comanda por WhatsApp se o cliente do pacote tiver essa preferência
-    configurada (envio_comanda == 'whatsapp') e um número cadastrado.
-    Best-effort: qualquer falha (WhatsApp desconectado, número inválido, etc.)
-    é apenas logada, nunca interrompe o fluxo que chamou esta função (ex.:
-    fechamento manual ou automático de um pacote).
-    """
-    cliente = pacote.cachorro.cliente if pacote.cachorro else None
-    if not cliente or cliente.envio_comanda != "whatsapp" or not cliente.whatsapp:
-        return
-    try:
-        mensagem = formatar_comanda_mensagem(pacote)
-        enviar_texto(cliente.whatsapp, mensagem)
-    except Exception as e:
-        logger.warning(f"Falha ao enviar comanda por WhatsApp (pacote {pacote.id}): {e}")

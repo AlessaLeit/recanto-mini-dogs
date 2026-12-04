@@ -7,6 +7,8 @@ from .pacote import Pacote, TipoPlano, Pagamento, TipoPagamento
 from .banho import Banho
 from .agendamento import Agendamento, StatusPresenca
 from .comanda_impressao import ComandaImpressao
+from .comanda_whatsapp import ComandaWhatsapp
+from .configuracao import Configuracao
 from .credito_cliente import CreditoCliente
 from .usuario import Usuario
 
@@ -22,6 +24,8 @@ __all__ = [
     "Agendamento",
     "StatusPresenca",
     "ComandaImpressao",
+    "ComandaWhatsapp",
+    "Configuracao",
     "CreditoCliente",
     "Usuario",
 ]
