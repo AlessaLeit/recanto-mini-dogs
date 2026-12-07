@@ -8,30 +8,49 @@
     </div>
 
     <div class="search-card">
-      <input
-        v-model="busca"
-        id="busca-clientes"
-        type="text"
-        placeholder="Buscar por nome do cliente ou pet..."
-        aria-label="Buscar por nome do cliente ou pet"
-        class="search-input"
-      />
+      <div class="search-box">
+        <Icone nome="busca" class="search-icone" />
+        <input
+          v-model="busca"
+          id="busca-clientes"
+          type="text"
+          placeholder="Buscar por nome do cliente ou pet..."
+          aria-label="Buscar por nome do cliente ou pet"
+          class="search-input"
+        />
+        <button v-if="busca" class="search-limpar" @click="busca = ''" aria-label="Limpar busca"><Icone nome="fechar" /></button>
+      </div>
+      <div class="contagem">
+        {{ clientesFiltrados.length }} {{ clientesFiltrados.length === 1 ? 'cliente' : 'clientes' }} ·
+        {{ totalPetsFiltrados }} {{ totalPetsFiltrados === 1 ? 'pet' : 'pets' }}
+      </div>
+    </div>
+
+    <div v-if="clientesFiltrados.length === 0" class="empty-state">
+      <template v-if="busca">Nenhum cliente ou pet encontrado para "{{ busca }}".</template>
+      <template v-else>Nenhum cliente cadastrado ainda. Clique em "+ Novo Cliente" para começar.</template>
     </div>
 
     <div class="clientes-lista">
       <div v-for="cliente in clientesFiltrados" :key="cliente.id" class="cliente-card">
         <div class="cliente-header">
           <div>
-            <h3 class="cliente-nome cliente-nome-link" @click="verDetalhesCliente(cliente)" title="Ver pacotes deste cliente">{{ cliente.nome }}</h3>
+            <h3 class="cliente-nome cliente-nome-link" @click="verDetalhesCliente(cliente)" title="Ver detalhes do cliente">{{ cliente.nome }}</h3>
             <div class="cliente-info">
               <span v-if="cliente.whatsapp">{{ cliente.whatsapp }}</span>
               <span v-if="cliente.endereco">{{ cliente.endereco }}</span>
               <span class="comanda-badge" :class="cliente.envio_comanda">
                 {{ cliente.envio_comanda === 'whatsapp' ? 'Comanda por WhatsApp' : 'Comanda impressa' }}
               </span>
+              <span
+                v-if="cliente.envio_comanda === 'whatsapp' && !cliente.whatsapp"
+                class="aviso-sem-zap"
+                title="Edite o cliente e informe o número, senão a comanda não é enviada"
+              ><Icone nome="alerta" /> Sem WhatsApp cadastrado</span>
             </div>
           </div>
           <div class="cliente-actions">
+            <button @click="verDetalhesCliente(cliente)" class="btn btn-verde btn-sm">Ver detalhes</button>
             <button @click="editarCliente(cliente)" class="btn btn-ghost btn-sm">Editar</button>
             <button @click="adicionarCachorro(cliente)" class="btn btn-dourado btn-sm">+ Pet</button>
             <button @click="confirmarExclusao(cliente)" class="btn btn-danger btn-sm" title="Excluir" aria-label="Excluir"><svg class="icone-btn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button>
@@ -44,7 +63,7 @@
             <div class="dog-header">
               <div class="dog-left">
                 <span class="dog-nome">{{ dog.nome }}</span>
-                <span class="dog-info">{{ dog.raca }} · {{ rotuloPorte(dog.porte) }}</span>
+                <span class="dog-info">{{ [dog.raca, rotuloPorte(dog.porte)].filter(Boolean).join(' · ') }}</span>
               </div>
               <div class="dog-actions">
                 <button @click="editarCachorro(cliente, dog)" class="btn btn-ghost btn-sm">Editar</button>
@@ -135,6 +154,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useClientesStore } from '../stores/clientes'
+import Icone from '../components/Icone.vue'
 
 const router = useRouter()
 const clientesStore = useClientesStore()
@@ -175,11 +195,24 @@ function mensagemErro(err) {
 const formCliente = ref({ nome: '', endereco: '', whatsapp: '', envio_comanda: 'impresso' })
 const formCachorro = ref({ nome: '', raca: '', porte: 'medio', observacoes: '', cliente_id: null })
 
+// Busca sem diferenciar maiúsculas nem acentos ("joao" acha "João")
+const normalizar = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
+// Ordem alfabética; a busca procura no nome do cliente e no nome dos pets
 const clientesFiltrados = computed(() => {
-  if (!busca.value) return clientesStore.clientes
-  const termo = busca.value.toLowerCase()
-  return clientesStore.clientes.filter(c => c.nome.toLowerCase().includes(termo))
+  const ordenados = [...clientesStore.clientes].sort((a, b) =>
+    String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR')
+  )
+  const termo = normalizar(busca.value.trim())
+  if (!termo) return ordenados
+  return ordenados.filter(c =>
+    normalizar(c.nome).includes(termo) ||
+    (c.cachorros || []).some(d => normalizar(d.nome).includes(termo))
+  )
 })
+const totalPetsFiltrados = computed(() =>
+  clientesFiltrados.value.reduce((soma, c) => soma + (c.cachorros?.length || 0), 0)
+)
 
 function editarCliente(cliente) {
   editando.value = true
@@ -211,6 +244,10 @@ function verDetalhesCliente(cliente) {
 }
 async function salvarCliente() {
   erroForm.value = ''
+  if (formCliente.value.envio_comanda === 'whatsapp' && !(formCliente.value.whatsapp || '').trim()) {
+    erroForm.value = 'Para receber a comanda por WhatsApp, informe o número de WhatsApp.'
+    return
+  }
   try {
     if (editando.value) {
       await clientesStore.atualizarCliente(clienteAtual.value.id, formCliente.value)
@@ -291,8 +328,24 @@ onMounted(() => { clientesStore.fetchClientes() })
   box-shadow: 0 2px 8px rgba(59,42,26,0.08);
   margin-bottom: 1.2rem;
 }
+.search-box { position: relative; }
+.search-icone { position: absolute; left: 0.85rem; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
+.search-limpar {
+  position: absolute; right: 0.5rem; top: 50%; transform: translateY(-50%);
+  border: none; background: none; cursor: pointer; color: var(--text-muted); display: inline-flex; padding: 0.3rem;
+}
+.contagem { margin-top: 0.6rem; font-size: 0.85rem; font-weight: 700; color: var(--text-muted); }
+.empty-state {
+  background: var(--white); border-radius: var(--radius); box-shadow: var(--shadow);
+  padding: 2rem; text-align: center; color: var(--text-muted); font-style: italic; margin-bottom: 1rem;
+}
+.aviso-sem-zap {
+  display: inline-flex; align-items: center; gap: 0.3rem;
+  background: #fdeaea; color: #b94040; border-radius: 999px;
+  padding: 2px 10px; font-size: 0.78rem; font-weight: 800;
+}
 .search-input {
-  width: 100%; padding: 0.7rem 1rem;
+  width: 100%; padding: 0.7rem 2.4rem;
   border: 2px solid var(--creme-escuro);
   border-radius: 8px; font-size: 0.95rem;
   color: var(--text); background: var(--creme);
