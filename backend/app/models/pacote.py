@@ -343,6 +343,12 @@ class Pagamento(Base):
 
     observacao: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
+    # De onde veio o lançamento, para o caixa não contar o mesmo dinheiro duas
+    # vezes: "pagamento" (dinheiro que entrou), "credito" (crédito do cliente
+    # usado neste pacote; o dinheiro entrou quando o crédito nasceu) ou
+    # "sobra" (valor tirado do pacote e transformado em crédito).
+    origem: Mapped[Optional[str]] = mapped_column(String(20), default="pagamento", nullable=True)
+
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     pacote: Mapped["Pacote"] = relationship(back_populates="pagamentos")

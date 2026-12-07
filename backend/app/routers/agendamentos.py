@@ -70,6 +70,7 @@ def criar_banho_avulso(dados: AgendamentoAvulsoCreate, db: Session = Depends(get
         cliente_nome_avulso=dados.cliente_nome_avulso.strip(),
         valor_avulso=dados.valor_avulso,
         pago_avulso=dados.pago_avulso,
+        pago_avulso_em=date.today() if dados.pago_avulso else None,
         extras={"info": dados.observacao or "", "valor_extra": 0}
     )
     db.add(db_ag)
@@ -209,6 +210,13 @@ def atualizar_agendamento(
     if presencas is None and isinstance(update_dict.get("extras"), dict):
         if "presencas" not in update_dict["extras"] and db_ag.presencas:
             update_dict["extras"] = {**update_dict["extras"], "presencas": db_ag.presencas}
+
+    # Guarda o dia em que o avulso foi marcado como pago (caixa do mês)
+    if "pago_avulso" in update_dict and update_dict["pago_avulso"] is not None:
+        if update_dict["pago_avulso"] and not db_ag.pago_avulso:
+            db_ag.pago_avulso_em = date.today()
+        elif not update_dict["pago_avulso"]:
+            db_ag.pago_avulso_em = None
 
     for field, value in update_dict.items():
         setattr(db_ag, field, value)

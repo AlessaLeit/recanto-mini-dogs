@@ -1035,3 +1035,47 @@ def test_relatorio_mensal_conta_pacotes_do_mes_avulsos_e_cobrancas():
     # Um mês depois, o saldo de março continua aparecendo para cobrar
     rel_abr = _relatorio(2029, 4)
     assert ("pacote", p["id"]) in {(i["tipo"], i["id"]) for i in rel_abr["detalhes"]["cobrancas_pendentes"]}
+
+
+def test_caixa_do_mes_conta_dinheiro_que_entrou_sem_duplicar_credito():
+    c, d, p1 = _cliente_pet_pacote(valor=120)
+    # Paga 150 num pacote de 120: 120 entram no pacote e 30 viram crédito
+    client.patch(f"/api/v1/pacotes/{p1['id']}/pagar", json={
+        "valor_pago": 150, "data_pagamento": "2029-05-10", "tipo_pagamento": "pix"})
+    # Adiantamento em dinheiro
+    client.post("/api/v1/creditos/", json={
+        "cliente_id": c["id"], "valor": 50, "data_pagamento": "2029-05-12", "tipo_pagamento": "dinheiro"})
+    # Fecha o pacote: nasce o próximo e os créditos (30 + 50) são usados nele.
+    # Esse uso é o mesmo dinheiro mudando de lugar e não pode entrar de novo.
+    _concluir_banhos(p1["id"])
+    p2 = client.get(f"/api/v1/pacotes/{_proximo_pacote(d['id'], p1['id'])['id']}").json()
+    assert p2["valor_pago"] == 80
+    assert {pg["origem"] for pg in p2["pagamentos"]} == {"credito"}
+
+    caixa = _relatorio(2029, 5)["caixa"]
+    meus = [l for l in caixa["lancamentos"] if l["cliente"] == "Cliente Crédito" and l["data"].startswith("2029-05")]
+    assert sorted((l["tipo"], l["valor"]) for l in meus) == [("credito", 30), ("credito", 50), ("pacote", 120)]
+    assert caixa["total"] == 200
+    assert caixa["por_origem"] == {"pacotes": 120, "creditos": 80, "avulsos": 0}
+    assert {f["forma"]: f["valor"] for f in caixa["por_forma"]} == {"pix": 150, "dinheiro": 50}
+
+
+def test_caixa_do_mes_conta_avulso_no_dia_em_que_foi_pago():
+    from datetime import date
+    hoje = date.today()
+    av = client.post("/api/v1/agendamentos/avulso", json={
+        "pet_nome_avulso": "Caixa", "cliente_nome_avulso": "Teste Caixa",
+        "data_banho": "2029-06-03", "valor_avulso": 70}).json()
+
+    antes = _relatorio(hoje.year, hoje.month)["caixa"]["total"]
+    r = client.put(f"/api/v1/agendamentos/{av['id']}", json={"pago_avulso": True})
+    assert r.status_code == 200
+    depois = _relatorio(hoje.year, hoje.month)["caixa"]
+    assert round(depois["total"] - antes, 2) == 70
+    assert any(l["pet"] == "Caixa" and l["tipo"] == "avulso" and l["data"] == hoje.isoformat()
+               for l in depois["lancamentos"])
+    # O banho é de junho/2029, mas o dinheiro entrou hoje
+    assert not any(l["pet"] == "Caixa" for l in _relatorio(2029, 6)["caixa"]["lancamentos"])
+
+    client.put(f"/api/v1/agendamentos/{av['id']}", json={"pago_avulso": False})
+    assert _relatorio(hoje.year, hoje.month)["caixa"]["total"] == antes

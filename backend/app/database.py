@@ -120,9 +120,11 @@ def ensure_schema_upgrades() -> None:
             ("valor_avulso", "FLOAT"),
             ("pago_avulso", "BOOLEAN DEFAULT FALSE"),
             ("avisado_em", "TIMESTAMP"),
+            ("pago_avulso_em", "DATE"),
         ],
+        "creditos_cliente": [("origem", "VARCHAR(20)")],
         "cachorros": [("criado_em", "TIMESTAMP DEFAULT CURRENT_TIMESTAMP")],
-        "pagamentos": [("observacao", "TEXT")],
+        "pagamentos": [("observacao", "TEXT"), ("origem", "VARCHAR(20)")],
         "pacotes": [("valores_cachorros", "JSON"), ("turno", "VARCHAR(10) DEFAULT 'manha'")],
         "clientes": [
             ("whatsapp", "VARCHAR(20)"),
@@ -142,6 +144,27 @@ def ensure_schema_upgrades() -> None:
             if nome_coluna == "criado_em":
                 with engine.begin() as conn:
                     conn.execute(text(f"UPDATE {tabela} SET criado_em = CURRENT_TIMESTAMP WHERE criado_em IS NULL"))
+
+    # Origem dos lançamentos (para o caixa do mês). Registros criados antes da
+    # coluna existir são classificados uma única vez pelo texto que o próprio
+    # sistema gravou neles; os novos já nascem com a origem certa.
+    tabelas = inspector.get_table_names()
+    if "pagamentos" in tabelas:
+        with engine.begin() as conn:
+            conn.execute(text(
+                "UPDATE pagamentos SET origem = CASE "
+                "WHEN observacao LIKE :a OR observacao LIKE :b THEN 'credito' "
+                "WHEN valor_pago < 0 AND observacao LIKE :c THEN 'sobra' "
+                "ELSE 'pagamento' END WHERE origem IS NULL"
+            ), {"a": "Crédito da sobra%", "b": "Crédito adiantado%", "c": "Sobra virou crédito%"})
+    if "creditos_cliente" in tabelas:
+        with engine.begin() as conn:
+            conn.execute(text(
+                "UPDATE creditos_cliente SET origem = CASE "
+                "WHEN origem_pacote_id IS NULL THEN 'adiantado' "
+                "WHEN observacao LIKE :a THEN 'falta' "
+                "ELSE 'sobra_pagamento' END WHERE origem IS NULL"
+            ), {"a": "Sobra do pacote de%"})
 
     # 'pacote_id' precisa aceitar NULL para permitir banhos avulsos (sem pacote
     # vinculado). SQLite não suporta ALTER COLUMN diretamente, mas como os bancos

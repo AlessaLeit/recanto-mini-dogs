@@ -80,6 +80,64 @@
         </p>
       </div>
 
+      <div v-if="caixa" class="card caixa-card">
+        <div class="card-title">
+          <span class="card-title-bar"></span><Icone nome="dinheiro" />
+          Caixa de {{ relatorio.periodo.nome_mes }}
+          <span class="card-total caixa-total">R$ {{ formatarValor(caixa.total) }}</span>
+        </div>
+        <p class="caixa-nota">
+          Dinheiro que entrou no mês, pela data do pagamento (de qualquer mês de banho).
+          Crédito usado num pacote não conta de novo: ele já entrou quando foi pago.
+        </p>
+
+        <p v-if="!caixa.lancamentos.length" class="vazio">Nenhum pagamento registrado neste mês.</p>
+        <template v-else>
+          <div class="caixa-grid">
+            <div class="caixa-bloco">
+              <div class="caixa-subtitulo">De onde veio</div>
+              <div class="caixa-linha"><span>Pacotes</span><strong>R$ {{ formatarValor(caixa.por_origem.pacotes) }}</strong></div>
+              <div class="caixa-linha"><span>Adiantado / pago a mais</span><strong>R$ {{ formatarValor(caixa.por_origem.creditos) }}</strong></div>
+              <div class="caixa-linha"><span>Banhos avulsos</span><strong>R$ {{ formatarValor(caixa.por_origem.avulsos) }}</strong></div>
+            </div>
+            <div class="caixa-bloco">
+              <div class="caixa-subtitulo">Forma de pagamento</div>
+              <div v-for="f in caixa.por_forma" :key="f.forma" class="forma-item">
+                <div class="caixa-linha">
+                  <span>{{ f.rotulo }} <small>({{ f.quantidade }})</small></span>
+                  <strong>R$ {{ formatarValor(f.valor) }}</strong>
+                </div>
+                <div class="forma-trilho"><div class="forma-barra" :class="'forma-' + f.forma" :style="{ width: percentualForma(f) + '%' }"></div></div>
+              </div>
+              <p v-if="caixa.por_forma.some(f => f.forma === 'nao_informada')" class="caixa-dica">
+                "Não informada": banho avulso não guarda a forma de pagamento.
+              </p>
+            </div>
+          </div>
+
+          <button class="btn btn-ghost btn-lancamentos" @click="mostrarLancamentos = !mostrarLancamentos" :aria-expanded="mostrarLancamentos">
+            {{ mostrarLancamentos ? 'Esconder' : 'Ver' }} lançamentos ({{ caixa.lancamentos.length }})
+          </button>
+          <div v-if="mostrarLancamentos" class="lancamentos">
+            <component
+              :is="l.pacote_id ? 'router-link' : 'div'"
+              v-for="(l, i) in caixa.lancamentos"
+              :key="i"
+              :to="l.pacote_id ? `/pacotes/${l.pacote_id}` : undefined"
+              class="lancamento"
+              :class="{ clicavel: l.pacote_id }"
+            >
+              <div class="lancamento-data">{{ formatarData(l.data) }}</div>
+              <div class="lancamento-info">
+                <div class="item-titulo">{{ [l.pet, l.cliente].filter(Boolean).join(' — ') }}</div>
+                <div class="item-sub">{{ l.descricao }} · {{ rotuloForma(l.forma) }}</div>
+              </div>
+              <div class="lancamento-valor">R$ {{ formatarValor(l.valor) }}</div>
+            </component>
+          </div>
+        </template>
+      </div>
+
       <div class="detalhes-grid">
         <div class="card">
           <div class="card-title">
@@ -160,6 +218,17 @@ const relatorio = ref(null)
 const ehMesAtual = computed(() => mes.value === hoje.getMonth() + 1 && ano.value === hoje.getFullYear())
 const cobrancas = computed(() => relatorio.value?.detalhes?.cobrancas_pendentes || [])
 const observacoes = computed(() => relatorio.value?.detalhes?.banhos_com_observacoes || [])
+const caixa = computed(() => relatorio.value?.caixa || null)
+const mostrarLancamentos = ref(false)
+
+const FORMAS = { pix: 'Pix', dinheiro: 'Dinheiro', cartao_debito: 'Cartão de débito', cartao_credito: 'Cartão de crédito', outro: 'Outro' }
+function rotuloForma(forma) {
+  return FORMAS[forma] || 'Forma não informada'
+}
+function percentualForma(f) {
+  const maior = Math.max(...(caixa.value?.por_forma || []).map(x => x.valor), 0)
+  return maior > 0 ? Math.max(2, Math.round((f.valor / maior) * 100)) : 0
+}
 
 const ROTULOS_PAGAMENTO = { em_aberto: 'Em aberto', parcial: 'Parcial', atrasado: 'Atrasado', fechado: 'Fechado · A pagar', pago: 'Pago' }
 function rotuloPagamento(status) {
@@ -342,6 +411,34 @@ onMounted(gerarRelatorio)
 .taxa-nota { margin: 0.55rem 0 0; font-size: 0.8rem; font-weight: 600; color: var(--text-muted); }
 
 .card-total { margin-left: auto; color: #b94040; font-weight: 800; }
+
+/* CAIXA */
+.caixa-card { margin-bottom: 1.5rem; }
+.caixa-total { color: var(--verde); font-size: 1.15rem; }
+.caixa-nota { margin: -0.3rem 0 1rem; font-size: 0.83rem; color: var(--text-muted); font-weight: 600; }
+.caixa-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; margin-bottom: 1rem; }
+.caixa-bloco { background: var(--creme); border-radius: 8px; padding: 0.9rem 1rem; }
+.caixa-subtitulo { font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); margin-bottom: 0.5rem; }
+.caixa-linha { display: flex; justify-content: space-between; gap: 0.8rem; padding: 0.3rem 0; font-size: 0.92rem; color: var(--text); }
+.caixa-linha strong { color: var(--marrom); white-space: nowrap; }
+.caixa-linha small { color: var(--text-muted); font-weight: 600; }
+.forma-item + .forma-item { margin-top: 0.25rem; }
+.forma-trilho { height: 6px; background: var(--white); border-radius: 99px; overflow: hidden; }
+.forma-barra { height: 100%; border-radius: 99px; background: var(--marrom-claro); }
+.forma-barra.forma-pix { background: var(--verde); }
+.forma-barra.forma-dinheiro { background: var(--dourado); }
+.forma-barra.forma-nao_informada { background: #b9a990; }
+.caixa-dica { margin: 0.6rem 0 0; font-size: 0.78rem; color: var(--text-muted); }
+.btn-lancamentos { width: 100%; }
+.lancamentos { margin-top: 0.8rem; max-height: 480px; overflow-y: auto; }
+.lancamento {
+  display: grid; grid-template-columns: auto 1fr auto; gap: 0.8rem; align-items: center;
+  padding: 0.7rem 0.5rem; border-bottom: 1px solid var(--creme-escuro); color: inherit; text-decoration: none; border-radius: 6px;
+}
+.lancamento:last-child { border-bottom: none; }
+.lancamento.clicavel:hover { background: var(--creme); }
+.lancamento-data { font-size: 0.85rem; font-weight: 700; color: var(--text-muted); white-space: nowrap; }
+.lancamento-valor { font-weight: 800; color: var(--verde); white-space: nowrap; }
 .lista-item.cobranca { display: block; color: inherit; text-decoration: none; border-radius: 6px; }
 .lista-item.clicavel:hover { background: var(--creme); }
 .cobranca-linha { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; }
@@ -364,6 +461,7 @@ onMounted(gerarRelatorio)
 .status-badge.status-fechado { background: #e8eef8; color: #2f4f86; }
 
 @media (max-width: 900px) {
+  .caixa-grid { grid-template-columns: 1fr; }
   .resumo-grid { grid-template-columns: repeat(2, 1fr); }
   .detalhes-grid { grid-template-columns: 1fr; }
 }
@@ -375,5 +473,7 @@ onMounted(gerarRelatorio)
   .resumo-valor { font-size: 1.3rem; }
   .resumo-card { padding: 1rem 0.6rem; }
   .page-title { font-size: 1.35rem; }
+  .lancamento { grid-template-columns: 1fr auto; }
+  .lancamento-data { grid-column: 1 / -1; }
 }
 </style>

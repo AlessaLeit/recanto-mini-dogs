@@ -85,6 +85,7 @@ class PagamentoResponse(BaseModel):
     data_pagamento: date
     tipo_pagamento: str
     observacao: Optional[str] = None
+    origem: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
 

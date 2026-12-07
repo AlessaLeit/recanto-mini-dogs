@@ -45,6 +45,10 @@ class CreditoCliente(Base):
         ForeignKey("pacotes.id", ondelete="SET NULL"), nullable=True
     )
 
+    # "adiantado" e "sobra_pagamento" são dinheiro que entrou; "falta" é a
+    # sobra de um pacote convertida em crédito (só muda de lugar, não é caixa).
+    origem: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     cliente: Mapped["Cliente"] = relationship(back_populates="creditos")

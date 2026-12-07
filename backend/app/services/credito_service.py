@@ -59,9 +59,17 @@ def registrar_credito(
     tipo_pagamento: str = "pix",
     observacao: Optional[str] = None,
     origem_pacote_id: Optional[int] = None,
+    origem: Optional[str] = None,
 ) -> CreditoCliente:
-    """Guarda um valor como crédito do cliente."""
+    """
+    Guarda um valor como crédito do cliente. origem: "adiantado" (padrão sem
+    pacote), "sobra_pagamento" (padrão com pacote: pagou a mais) ou "falta"
+    (sobra convertida ao fechar; não é dinheiro novo no caixa).
+    """
+    if origem is None:
+        origem = "sobra_pagamento" if origem_pacote_id else "adiantado"
     credito = CreditoCliente(
+        origem=origem,
         cliente_id=cliente_id,
         valor=valor,
         valor_consumido=0.0,
@@ -137,6 +145,7 @@ def converter_sobra_em_credito(db: Session, pacote: Pacote) -> float:
         data_pagamento=hoje,
         tipo_pagamento=tipo,
         observacao=f"Sobra virou crédito ({motivo})",
+        origem="sobra",
     ))
     db.commit()
     db.refresh(pacote)
@@ -149,6 +158,7 @@ def converter_sobra_em_credito(db: Session, pacote: Pacote) -> float:
         tipo_pagamento=tipo,
         observacao=f"Sobra do pacote de {mes_do_pacote(pacote) or '#' + str(pacote.id)} ({motivo})",
         origem_pacote_id=pacote.id,
+        origem="falta",
     )
     aplicar_em_pacotes_seguintes(db, pacote)
     return sobra
@@ -185,6 +195,7 @@ def aplicar_creditos(db: Session, pacote: Pacote) -> float:
                 data_pagamento=credito.data_pagamento,
                 tipo_pagamento=credito.tipo_pagamento,
                 observacao=_observacao_uso(db, credito),
+                origem="credito",
             ))
             credito.valor_consumido = round((credito.valor_consumido or 0.0) + usar, 2)
 

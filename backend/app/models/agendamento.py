@@ -41,6 +41,9 @@ class Agendamento(Base):
     # Pagamento do banho avulso (não se aplica a agendamentos de pacote, que usam
     # a tabela Pagamento separada).
     pago_avulso: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
+    # Dia em que foi marcado como pago (para o caixa do mês). Registros antigos
+    # ficam nulos e usam a data do banho.
+    pago_avulso_em: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
 
     # Quando o dono foi avisado de que o cachorro está pronto (UTC). Nulo = ainda não avisado.
     avisado_em: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)

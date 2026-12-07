@@ -12,7 +12,8 @@ from sqlalchemy import and_, or_
 from typing import List, Dict, Any, Optional, Tuple
 from datetime import date
 import calendar
-from app.models import Pacote, Cachorro, Agendamento
+from app.models import Pacote, Cachorro, Agendamento, CreditoCliente
+from app.models.pacote import Pagamento
 
 
 _MESES = [
@@ -21,6 +22,11 @@ _MESES = [
 ]
 
 _PLANOS = {"semanal": "Semanal", "quinzenal": "Quinzenal", "mensal": "Mensal"}
+
+_FORMAS = {
+    "pix": "Pix", "dinheiro": "Dinheiro", "cartao_debito": "Cartão de débito",
+    "cartao_credito": "Cartão de crédito", "outro": "Outro", None: "Não informada",
+}
 
 
 def _valor(enum_ou_str) -> Optional[str]:
@@ -96,6 +102,7 @@ class RelatorioService:
                 "pacotes": {"quantidade": len(pacotes_mes), "previsto": prev_pacotes, "recebido": rec_pacotes},
                 "avulsos": {"quantidade": len(avulsos_cobraveis), "previsto": prev_avulsos, "recebido": rec_avulsos},
             },
+            "caixa": self._caixa(inicio, fim),
             "detalhes": {
                 "cobrancas_pendentes": cobrancas,
                 "banhos_com_observacoes": self._listar_banhos_com_observacoes(inicio, fim),
@@ -203,6 +210,106 @@ class RelatorioService:
 
         itens.sort(key=lambda i: (i["status"] != "atrasado", i["mes_ordem"], i["cliente"].lower(), i["pet"].lower()))
         return itens
+
+    def _caixa(self, inicio: date, fim: date) -> Dict[str, Any]:
+        """
+        Dinheiro que entrou de fato no mês, pela data do pagamento — não
+        importa de qual mês é o banho. Conta: pagamentos de pacote, pagamentos
+        adiantados e o que foi pago a mais (que virou crédito), e banhos
+        avulsos marcados como pagos. Não conta crédito usado num pacote nem
+        sobra transferida para crédito: é o mesmo dinheiro mudando de lugar.
+        """
+        lancamentos: List[Dict[str, Any]] = []
+
+        pagamentos = self.db.query(Pagamento).options(
+            selectinload(Pagamento.pacote).selectinload(Pacote.cachorro).selectinload(Cachorro.cliente)
+        ).filter(
+            Pagamento.data_pagamento >= inicio,
+            Pagamento.data_pagamento <= fim,
+            or_(Pagamento.origem.is_(None), Pagamento.origem == "pagamento"),
+        ).all()
+        for pg in pagamentos:
+            pacote = pg.pacote
+            if pacote is not None and pacote.ativo is False:
+                continue
+            cliente = pacote.cachorro.cliente if pacote and pacote.cachorro else None
+            ref = _mes_ref(pacote) if pacote else None
+            lancamentos.append({
+                "data": pg.data_pagamento.isoformat(),
+                "tipo": "pacote",
+                "cliente": cliente.nome if cliente else "",
+                "pet": pacote.pet_nome if pacote else "",
+                "descricao": f"Pacote de {_rotulo_mes(ref)}" if ref else "Pacote",
+                "forma": _valor(pg.tipo_pagamento),
+                "valor": round(pg.valor_pago or 0.0, 2),
+                "pacote_id": pg.pacote_id,
+                "_ordem": pg.id,
+            })
+
+        creditos = self.db.query(CreditoCliente).options(
+            selectinload(CreditoCliente.cliente)
+        ).filter(
+            CreditoCliente.data_pagamento >= inicio,
+            CreditoCliente.data_pagamento <= fim,
+            or_(CreditoCliente.origem.in_(("adiantado", "sobra_pagamento")), CreditoCliente.origem.is_(None)),
+        ).all()
+        for cr in creditos:
+            adiantado = (cr.origem or ("sobra_pagamento" if cr.origem_pacote_id else "adiantado")) == "adiantado"
+            lancamentos.append({
+                "data": cr.data_pagamento.isoformat(),
+                "tipo": "credito",
+                "cliente": cr.cliente.nome if cr.cliente else "",
+                "pet": "",
+                "descricao": "Pagamento adiantado" if adiantado else "Pago a mais (virou crédito)",
+                "forma": _valor(cr.tipo_pagamento),
+                "valor": round(cr.valor or 0.0, 2),
+                "pacote_id": cr.origem_pacote_id,
+                "_ordem": cr.id,
+            })
+
+        avulsos = self.db.query(Agendamento).filter(
+            Agendamento.pacote_id.is_(None),
+            Agendamento.pago_avulso == True,  # noqa: E712
+        ).all()
+        for a in avulsos:
+            dia = a.pago_avulso_em or a.data_banho
+            if not dia or dia < inicio or dia > fim or (a.valor_avulso or 0) <= 0:
+                continue
+            lancamentos.append({
+                "data": dia.isoformat(),
+                "tipo": "avulso",
+                "cliente": a.cliente_nome_avulso or "",
+                "pet": a.pet_nome_avulso or "",
+                "descricao": f"Banho avulso de {a.data_banho.strftime('%d/%m/%Y')}",
+                "forma": None,
+                "valor": round(a.valor_avulso or 0.0, 2),
+                "pacote_id": None,
+                "_ordem": a.id,
+            })
+
+        lancamentos.sort(key=lambda l: (l["data"], l["tipo"], l["_ordem"]), reverse=True)
+        for l in lancamentos:
+            l.pop("_ordem", None)
+
+        por_forma: Dict[Any, Dict[str, Any]] = {}
+        for l in lancamentos:
+            f = por_forma.setdefault(l["forma"], {
+                "forma": l["forma"] or "nao_informada",
+                "rotulo": _FORMAS.get(l["forma"], l["forma"] or "Não informada"),
+                "valor": 0.0, "quantidade": 0,
+            })
+            f["valor"] = round(f["valor"] + l["valor"], 2)
+            f["quantidade"] += 1
+
+        def soma(tipo: str) -> float:
+            return round(sum(l["valor"] for l in lancamentos if l["tipo"] == tipo), 2)
+
+        return {
+            "total": round(sum(l["valor"] for l in lancamentos), 2),
+            "por_origem": {"pacotes": soma("pacote"), "creditos": soma("credito"), "avulsos": soma("avulso")},
+            "por_forma": sorted(por_forma.values(), key=lambda f: -f["valor"]),
+            "lancamentos": lancamentos,
+        }
 
     def _listar_banhos_com_observacoes(self, inicio: date, fim: date) -> List[Dict[str, Any]]:
         """Banhos do mês (de pacote ou avulsos) com itens extras/observação registrados."""
