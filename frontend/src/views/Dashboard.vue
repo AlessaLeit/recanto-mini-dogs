@@ -428,7 +428,7 @@ async function confirmarPagamento(dados) {
     showPagamento.value = false
     alert('Pagamento registrado com sucesso!')
   } catch (err) {
-    alert('Erro ao registrar pagamento: ' + err)
+    alert('Erro ao registrar pagamento: ' + (err.response?.data?.detail || err.message || err))
   }
 }
 async function carregarAgendamentos() {
@@ -492,7 +492,7 @@ async function salvarAgendamento() {
     showModalEdit.value = false
     alert('Agendamento atualizado!')
   } catch (err) {
-    alert('Erro ao salvar: ' + err.response?.data?.detail || err.message)
+    alert('Erro ao salvar: ' + (err.response?.data?.detail || err.message))
   }
 }
 onMounted(async () => {

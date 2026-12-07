@@ -744,7 +744,7 @@ async function confirmarPagamento() {
       await carregarPacote()
       alert('Pagamento registrado com sucesso!')
     }
-  } catch (err) { alert('Erro ao registrar pagamento: ' + err) }
+  } catch (err) { alert('Erro ao registrar pagamento: ' + (err.response?.data?.detail || err.message || err)) }
 }
 
 function confirmarRemoverPagamento(pg) {
@@ -760,7 +760,7 @@ async function executarRemoverPagamento() {
     pagamentoRemovendo.value = null
     await carregarPacote()
   } catch (err) {
-    alert('Erro ao excluir pagamento: ' + err)
+    alert('Erro ao excluir pagamento: ' + (err.response?.data?.detail || err.message || err))
   }
 }
 
@@ -915,7 +915,7 @@ async function executarDeletarPacote() {
     alert('Pacote excluído com sucesso!')
     router.push('/pacotes')
   } catch (err) {
-    alert('Erro ao excluir pacote: ' + err)
+    alert('Erro ao excluir pacote: ' + (err.response?.data?.detail || err.message || err))
   }
 }
 

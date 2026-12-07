@@ -124,6 +124,8 @@ const statusClass = computed(() => ({
   box-shadow: var(--shadow);
   overflow: hidden;
   transition: border-color 0.2s, box-shadow 0.2s;
+  /* Coluna: os botões ficam sempre no rodapé, mesmo com cards de alturas diferentes na linha */
+  display: flex; flex-direction: column;
 }
 .pacote-card:hover { border-color: var(--dourado); box-shadow: 0 4px 18px rgba(59,42,26,0.14); }
 .pacote-card.inativo { opacity: 0.6; background: var(--creme); }
@@ -155,7 +157,7 @@ const statusClass = computed(() => ({
 .badge-atrasado { background: #fdeaea; color: #b94040; }
 .badge-fechado  { background: #e6edf7; color: #2f4f7f; }
 
-.card-body { padding: 0.9rem 1.2rem; }
+.card-body { padding: 0.9rem 1.2rem; flex: 1; }
 .info-row {
   display: flex; justify-content: space-between; align-items: center;
   padding: 0.5rem 0; border-bottom: 1px solid var(--creme-escuro);

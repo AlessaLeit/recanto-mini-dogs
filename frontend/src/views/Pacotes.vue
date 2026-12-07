@@ -27,8 +27,8 @@
           v-model="buscaCliente"
           type="text"
           class="search-input"
-          placeholder="Buscar por cliente..."
-          aria-label="Buscar por cliente"
+          placeholder="Buscar por cliente ou pet..."
+          aria-label="Buscar por cliente ou pet"
         />
         <button v-if="buscaCliente" @click="buscaCliente = ''" class="search-clear" title="Limpar busca" aria-label="Limpar busca"><Icone nome="fechar" /></button>
       </div>
@@ -233,6 +233,7 @@ const novoPacote = ref({
   cachorros_adicionais_ids: [],
   tipo_plano: 'semanal',
   dia_da_semana: 'terca',
+  turno: 'manha',
   valor_banho_base: 0,
   valor_transporte: 0,
   valor_cobrado: 0
@@ -300,12 +301,27 @@ function dataLocalDe(dataStr) {
   return toISO(new Date(temFuso ? dataStr : `${dataStr}Z`))
 }
 
-// Um pacote entra no período se tem algum banho agendado nele ou se foi criado nele
+// Um pacote entra no período se tem algum banho agendado nele. A data de
+// criação só conta para pacote ainda sem banhos: senão o pacote de janeiro,
+// criado em dezembro, apareceria no filtro de dezembro.
+function datasBanho(p) {
+  return (p.agendamentos || []).map(ag => String(ag.data_banho || '').slice(0, 10)).filter(Boolean)
+}
 function pacoteNoPeriodo(p, faixa) {
   const dentro = (iso) => iso >= faixa.inicio && iso <= faixa.fim
-  if ((p.agendamentos || []).some(ag => ag.data_banho && dentro(String(ag.data_banho).slice(0, 10)))) return true
+  const datas = datasBanho(p)
+  if (datas.length) return datas.some(dentro)
   return !!p.criado_em && dentro(dataLocalDe(p.criado_em))
 }
+
+// Data que define o mês do pacote: o primeiro banho (ou a criação, se não tiver)
+function dataReferenciaPacote(p) {
+  const datas = datasBanho(p).sort()
+  return datas[0] || (p.criado_em ? dataLocalDe(p.criado_em) : '')
+}
+
+// Busca sem diferenciar maiúsculas nem acentos ("joao" acha "João")
+const normalizar = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
 const pacotesFiltrados = computed(() => {
   let lista = pacotesStore.pacotes
@@ -314,9 +330,18 @@ const pacotesFiltrados = computed(() => {
   if (filtroStatus.value === 'ativos') lista = lista.filter(p => p.ativo)
   else if (filtroStatus.value === 'inativos') lista = lista.filter(p => !p.ativo)
   if (filtroPagamento.value !== 'todos') lista = lista.filter(p => p.status_pagamento === filtroPagamento.value)
-  const busca = buscaCliente.value.trim().toLowerCase()
-  if (busca) lista = lista.filter(p => p.cliente_nome?.toLowerCase().includes(busca))
-  return lista
+  const busca = normalizar(buscaCliente.value.trim())
+  if (busca) {
+    lista = lista.filter(p => normalizar(`${p.cliente_nome} ${p.pet_nome}`).includes(busca))
+  }
+  // Mais novo primeiro; no mesmo mês, por nome do cliente
+  return [...lista].sort((a, b) => {
+    const ma = dataReferenciaPacote(a).slice(0, 7)
+    const mb = dataReferenciaPacote(b).slice(0, 7)
+    if (ma !== mb) return ma < mb ? 1 : -1
+    return String(a.cliente_nome || '').localeCompare(String(b.cliente_nome || ''), 'pt-BR') ||
+      String(a.pet_nome || '').localeCompare(String(b.pet_nome || ''), 'pt-BR')
+  })
 })
 
 const cachorrosFiltradosNovo = computed(() => {
@@ -393,7 +418,7 @@ async function confirmarPagamento(dados) {
     })
     showPagamento.value = false
     alert('Pagamento registrado com sucesso!')
-  } catch (err) { alert('Erro: ' + err) }
+  } catch (err) { alert('Erro ao registrar pagamento: ' + (err.response?.data?.detail || err.message || err)) }
 }
 async function criarPacote() {
   if (!novoPacote.value.cachorro_id) {

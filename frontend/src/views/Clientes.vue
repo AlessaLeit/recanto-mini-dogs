@@ -240,14 +240,14 @@ async function confirmarExclusao(cliente) {
   try {
     await clientesStore.deletarCliente(cliente.id)
     alert('Cliente excluído com sucesso!')
-  } catch (err) { alert('Erro ao excluir cliente: ' + err) }
+  } catch (err) { alert('Erro ao excluir cliente: ' + (err.response?.data?.detail || err.message || err)) }
 }
 async function confirmarExclusaoCachorro(clienteId, dog) {
   if (!confirm(`Deseja excluir o pet "${dog.nome}"?`)) return
   try {
     await clientesStore.deletarCachorro(clienteId, dog.id)
     alert('Pet excluído com sucesso!')
-  } catch (err) { alert('Erro ao excluir pet: ' + err) }
+  } catch (err) { alert('Erro ao excluir pet: ' + (err.response?.data?.detail || err.message || err)) }
 }
 onMounted(() => { clientesStore.fetchClientes() })
 </script>
