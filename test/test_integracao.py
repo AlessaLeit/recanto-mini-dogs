@@ -971,3 +971,67 @@ def test_comanda_total_soma_so_banhos_feitos_extras_e_transporte():
     assert dados["total"] == 75.5 + 1000 + 10  # a falta não entra
     assert "Total: R$ 1.085,50" in texto       # separador de milhar
     assert "Tosa hig." in texto                # ponto do texto não vira vírgula
+
+
+# ---------------------------------------------------------------------------
+# Relatório mensal
+# ---------------------------------------------------------------------------
+
+def _relatorio(ano, mes):
+    r = client.get("/api/v1/relatorios/mensal", params={"ano": ano, "mes": mes})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_relatorio_mensal_conta_pacotes_do_mes_avulsos_e_cobrancas():
+    # Mês isolado dos outros testes
+    c = client.post("/api/v1/clientes/", json={"nome": "Cliente Relatório", "whatsapp": "11999990000"}).json()
+    d = client.post("/api/v1/cachorros/", json={"cliente_id": c["id"], "nome": "Duque", "porte": "medio"}).json()
+    p = client.post("/api/v1/pacotes/", json={
+        "cachorro_id": d["id"], "tipo_plano": "quinzenal", "dia_da_semana": "terca",
+        "valor_banho_base": 75.5, "valor_cobrado": 151}).json()
+    ags = client.get(f"/api/v1/pacotes/{p['id']}/agendamentos").json()
+    for ag, dia in zip(ags, ("2029-03-06", "2029-03-20")):
+        assert client.put(f"/api/v1/agendamentos/{ag['id']}/data", params={"data_banho": dia}).status_code == 200
+    client.put(f"/api/v1/agendamentos/{ags[0]['id']}", json={
+        "status_presenca": "concluido", "extras": {"info": "Hidratação", "valor_extra": 20}})
+    client.put(f"/api/v1/agendamentos/{ags[1]['id']}", json={"status_presenca": "faltou"})
+    _pagar(p["id"], 50)
+
+    # Avulso com observação: antes derrubava o relatório (erro 500)
+    av = client.post("/api/v1/agendamentos/avulso", json={
+        "pet_nome_avulso": "Nina", "cliente_nome_avulso": "Paula",
+        "data_banho": "2029-03-10", "valor_avulso": 60}).json()
+    client.put(f"/api/v1/agendamentos/{av['id']}", json={
+        "status_presenca": "concluido", "extras": {"info": "Tosa higiênica", "valor_extra": 0}})
+    av2 = client.post("/api/v1/agendamentos/avulso", json={
+        "pet_nome_avulso": "Fred", "cliente_nome_avulso": "Ana",
+        "data_banho": "2029-03-11", "valor_avulso": 40}).json()
+    client.put(f"/api/v1/agendamentos/{av2['id']}", json={"status_presenca": "concluido", "pago_avulso": True})
+
+    rel = _relatorio(2029, 3)
+    # Pacote: 151 - 75,50 (falta) + 20 (extra) = 95,50; pagou 50
+    assert rel["origem"]["pacotes"] == {"quantidade": 1, "previsto": 95.5, "recebido": 50}
+    assert rel["origem"]["avulsos"] == {"quantidade": 2, "previsto": 100, "recebido": 40}
+    assert rel["resumo"]["receita_prevista"] == 195.5
+    assert rel["resumo"]["receita_recebida"] == 90
+    assert rel["resumo"]["receita_pendente"] == 105.5
+    assert rel["banhos"]["realizados"] == 3 and rel["banhos"]["faltas"] == 1
+    assert rel["banhos"]["realizados_pacote"] == 1 and rel["banhos"]["realizados_avulso"] == 2
+
+    cobr = {(i["tipo"], i["id"]): i for i in rel["detalhes"]["cobrancas_pendentes"]}
+    assert cobr[("pacote", p["id"])]["saldo"] == 45.5
+    assert cobr[("pacote", p["id"])]["mes"] == "Março/2029"
+    assert cobr[("avulso", av["id"])]["saldo"] == 60
+    assert ("avulso", av2["id"]) not in cobr  # já pago
+
+    obs = {o["banho_id"]: o for o in rel["detalhes"]["banhos_com_observacoes"]}
+    assert obs[av["id"]]["cachorro"]["nome"] == "Nina" and obs[av["id"]]["pacote_id"] is None
+    assert obs[ags[0]["id"]]["observacao"] == "Hidratação"
+
+    # Um mês antes, nada disso aparece; o pacote de março não entra em fevereiro
+    rel_fev = _relatorio(2029, 2)
+    assert ("pacote", p["id"]) not in {(i["tipo"], i["id"]) for i in rel_fev["detalhes"]["cobrancas_pendentes"]}
+    # Um mês depois, o saldo de março continua aparecendo para cobrar
+    rel_abr = _relatorio(2029, 4)
+    assert ("pacote", p["id"]) in {(i["tipo"], i["id"]) for i in rel_abr["detalhes"]["cobrancas_pendentes"]}

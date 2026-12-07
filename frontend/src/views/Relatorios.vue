@@ -5,22 +5,29 @@
     </div>
 
     <div class="filtros-card">
+      <button class="btn-seta" @click="mudarMes(-1)" aria-label="Mês anterior" title="Mês anterior">‹</button>
       <div class="form-group">
         <label for="filtro-mes">Mês</label>
         <select id="filtro-mes" v-model="mes">
           <option v-for="(nome, index) in meses" :key="index" :value="index + 1">{{ nome }}</option>
         </select>
       </div>
-      <div class="form-group">
+      <div class="form-group form-group-ano">
         <label for="filtro-ano">Ano</label>
         <input id="filtro-ano" v-model.number="ano" type="number" min="2020" max="2030" />
       </div>
-      <button @click="gerarRelatorio" class="btn btn-primario" :disabled="loading">
-        <template v-if="loading">Gerando...</template><template v-else><Icone nome="grafico" /> Gerar Relatório</template>
-      </button>
+      <button class="btn-seta" @click="mudarMes(1)" aria-label="Próximo mês" title="Próximo mês">›</button>
+      <button v-if="!ehMesAtual" class="btn btn-ghost" @click="irParaMesAtual">Mês atual</button>
     </div>
 
-    <div v-if="relatorio" class="relatorio-resultado">
+    <div v-if="erro" class="aviso-erro" role="alert">
+      {{ erro }}
+      <button class="btn btn-ghost" @click="gerarRelatorio">Tentar de novo</button>
+    </div>
+
+    <div v-if="loading && !relatorio" class="carregando">Carregando relatório...</div>
+
+    <div v-if="relatorio" class="relatorio-resultado" :class="{ atualizando: loading }">
       <div class="resultado-titulo">
         Resumo de {{ relatorio.periodo.nome_mes }} / {{ relatorio.periodo.ano }}
       </div>
@@ -30,53 +37,102 @@
           <div class="resumo-icone"><Icone nome="banho" /></div>
           <div class="resumo-valor">{{ relatorio.resumo.total_banhos_realizados }}</div>
           <div class="resumo-label">Banhos Realizados</div>
+          <div class="resumo-sub" v-if="relatorio.banhos">
+            {{ relatorio.banhos.realizados_pacote }} de pacote · {{ relatorio.banhos.realizados_avulso }} avulso(s)
+            <br />{{ relatorio.banhos.faltas }} falta(s) · {{ relatorio.banhos.pendentes }} a fazer
+          </div>
         </div>
         <div class="resumo-card prevista">
           <div class="resumo-icone"><Icone nome="lista" /></div>
           <div class="resumo-valor">R$ {{ formatarValor(relatorio.resumo.receita_prevista) }}</div>
-          <div class="resumo-label">Receita Prevista</div>
+          <div class="resumo-label">Valor do Mês</div>
+          <div class="resumo-sub" v-if="relatorio.origem">
+            Pacotes R$ {{ formatarValor(relatorio.origem.pacotes.previsto) }}
+            <br />Avulsos R$ {{ formatarValor(relatorio.origem.avulsos.previsto) }}
+          </div>
         </div>
         <div class="resumo-card recebida">
           <div class="resumo-icone"><Icone nome="check" /></div>
           <div class="resumo-valor">R$ {{ formatarValor(relatorio.resumo.receita_recebida) }}</div>
-          <div class="resumo-label">Receita Recebida</div>
+          <div class="resumo-label">Já Recebido</div>
+          <div class="resumo-sub" v-if="relatorio.origem">
+            Pacotes R$ {{ formatarValor(relatorio.origem.pacotes.recebido) }}
+            <br />Avulsos R$ {{ formatarValor(relatorio.origem.avulsos.recebido) }}
+          </div>
         </div>
         <div class="resumo-card pendente">
           <div class="resumo-icone"><Icone nome="relogio" /></div>
           <div class="resumo-valor">R$ {{ formatarValor(relatorio.resumo.receita_pendente) }}</div>
-          <div class="resumo-label">Pendente</div>
+          <div class="resumo-label">Falta Receber</div>
+          <div class="resumo-sub">dos banhos deste mês</div>
         </div>
       </div>
 
       <div class="taxa-bar">
-        Taxa de Recebimento: <strong>{{ relatorio.resumo.taxa_recebimento }}%</strong>
+        <div class="taxa-texto">
+          Recebido do mês: <strong>{{ formatarPercentual(relatorio.resumo.taxa_recebimento) }}</strong>
+        </div>
+        <div class="taxa-trilho" role="progressbar" :aria-valuenow="relatorio.resumo.taxa_recebimento" aria-valuemin="0" aria-valuemax="100">
+          <div class="taxa-preenchido" :style="{ width: Math.min(100, relatorio.resumo.taxa_recebimento) + '%' }"></div>
+        </div>
+        <p class="taxa-nota">
+          Conta os pacotes deste mês (pelo valor final: banho com falta não é cobrado) e os banhos avulsos com data no mês.
+        </p>
       </div>
 
       <div class="detalhes-grid">
-        <div class="card" v-if="relatorio.detalhes.pacotes_em_aberto.length">
-          <div class="card-title"><span class="card-title-bar"></span><Icone nome="lista" /> Pacotes em Aberto ({{ relatorio.detalhes.pacotes_em_aberto.length }})</div>
-          <div class="lista-scroll">
-            <div
-              v-for="item in relatorio.detalhes.pacotes_em_aberto"
-              :key="item.pacote_id"
-              class="lista-item"
+        <div class="card">
+          <div class="card-title">
+            <span class="card-title-bar"></span><Icone nome="dinheiro" />
+            A Receber até {{ relatorio.periodo.nome_mes }} ({{ cobrancas.length }})
+            <span v-if="cobrancas.length" class="card-total">R$ {{ formatarValor(relatorio.resumo.total_cobrancas_pendentes) }}</span>
+          </div>
+          <p v-if="!cobrancas.length" class="vazio">Nada pendente. Tudo recebido até este mês.</p>
+          <div v-else class="lista-scroll">
+            <component
+              :is="item.pacote_id ? 'router-link' : 'div'"
+              v-for="item in cobrancas"
+              :key="item.tipo + item.id"
+              :to="item.pacote_id ? `/pacotes/${item.pacote_id}` : undefined"
+              class="lista-item cobranca"
+              :class="{ clicavel: item.pacote_id }"
             >
-              <div class="item-titulo">{{ item.cachorro.nome }} — {{ item.cliente.nome }}</div>
-              <div class="item-sub">{{ item.tipo_plano }} · R$ {{ formatarValor(item.valor_cobrado) }}</div>
-              <div class="item-contato" v-if="item.cliente.whatsapp"><Icone nome="mensagem" /> {{ item.cliente.whatsapp }}</div>
-            </div>
+              <div class="cobranca-linha">
+                <div class="item-titulo">{{ item.pet }} — {{ item.cliente }}</div>
+                <div class="cobranca-saldo">R$ {{ formatarValor(item.saldo) }}</div>
+              </div>
+              <div class="cobranca-linha">
+                <div class="item-sub">
+                  <span class="chip-mes">{{ item.mes }}</span>
+                  {{ item.descricao }}
+                  <template v-if="item.pago > 0"> · pago R$ {{ formatarValor(item.pago) }} de R$ {{ formatarValor(item.valor) }}</template>
+                </div>
+                <span class="status-badge" :class="'status-' + item.status">{{ rotuloPagamento(item.status) }}</span>
+              </div>
+              <div v-if="item.banhos_sem_marcar" class="item-alerta">
+                <Icone nome="alerta" /> {{ item.banhos_sem_marcar }} banho(s) com data passada ainda sem marcar como feito ou falta
+              </div>
+              <div class="item-contato" v-if="item.whatsapp"><Icone nome="mensagem" /> {{ item.whatsapp }}</div>
+            </component>
           </div>
         </div>
 
-        <div class="card" v-if="relatorio.detalhes.banhos_com_observacoes.length">
-          <div class="card-title"><span class="card-title-bar"></span><Icone nome="nota" /> Banhos com Observações</div>
-          <div class="lista-scroll">
+        <div class="card">
+          <div class="card-title"><span class="card-title-bar"></span><Icone nome="nota" /> Banhos com Observações ({{ observacoes.length }})</div>
+          <p v-if="!observacoes.length" class="vazio">Nenhum banho com observação neste mês.</p>
+          <div v-else class="lista-scroll">
             <div
-              v-for="item in relatorio.detalhes.banhos_com_observacoes"
+              v-for="item in observacoes"
               :key="item.banho_id"
               class="lista-item"
             >
-              <div class="item-titulo">{{ item.cachorro.nome }} — {{ formatarData(item.data_banho) }}</div>
+              <div class="cobranca-linha">
+                <div class="item-titulo">
+                  {{ item.cachorro.nome }} — {{ formatarData(item.data_banho) }}
+                  <span v-if="!item.pacote_id" class="tag-avulso">avulso</span>
+                </div>
+                <div v-if="item.valor_extra > 0" class="item-extra">+ R$ {{ formatarValor(item.valor_extra) }}</div>
+              </div>
               <div class="item-obs">{{ item.observacao }}</div>
             </div>
           </div>
@@ -89,7 +145,7 @@
 <script setup>
 import { formatarValor } from '../utils/valor.js'
 import Icone from '../components/Icone.vue'
-import { ref } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import api from '../api'
 import { formatarDataBR as formatarData } from '../utils/data.js'
 
@@ -98,16 +154,56 @@ const hoje = new Date()
 const mes = ref(hoje.getMonth() + 1)
 const ano = ref(hoje.getFullYear())
 const loading = ref(false)
+const erro = ref('')
 const relatorio = ref(null)
 
+const ehMesAtual = computed(() => mes.value === hoje.getMonth() + 1 && ano.value === hoje.getFullYear())
+const cobrancas = computed(() => relatorio.value?.detalhes?.cobrancas_pendentes || [])
+const observacoes = computed(() => relatorio.value?.detalhes?.banhos_com_observacoes || [])
+
+const ROTULOS_PAGAMENTO = { em_aberto: 'Em aberto', parcial: 'Parcial', atrasado: 'Atrasado', fechado: 'Fechado · A pagar', pago: 'Pago' }
+function rotuloPagamento(status) {
+  return ROTULOS_PAGAMENTO[status] || status
+}
+
+function formatarPercentual(valor) {
+  return Number(valor || 0).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%'
+}
+
+function mudarMes(delta) {
+  let m = mes.value + delta
+  let a = ano.value
+  if (m < 1) { m = 12; a-- }
+  if (m > 12) { m = 1; a++ }
+  if (a < 2020 || a > 2030) return
+  mes.value = m
+  ano.value = a
+}
+
+function irParaMesAtual() {
+  mes.value = hoje.getMonth() + 1
+  ano.value = hoje.getFullYear()
+}
+
+let pedido = 0
 async function gerarRelatorio() {
+  if (!Number.isInteger(ano.value) || ano.value < 2020 || ano.value > 2030) return
+  const meu = ++pedido
   loading.value = true
+  erro.value = ''
   try {
     const response = await api.get('/relatorios/mensal', { params: { ano: ano.value, mes: mes.value } })
-    relatorio.value = response.data
-  } catch (err) { alert('Erro ao gerar relatório: ' + (err.response?.data?.detail || err)) }
-  finally { loading.value = false }
+    if (meu === pedido) relatorio.value = response.data
+  } catch (err) {
+    if (meu === pedido) erro.value = 'Não foi possível carregar o relatório. ' + (err.response?.data?.detail || '')
+  } finally {
+    if (meu === pedido) loading.value = false
+  }
 }
+
+// Gera sozinho ao abrir e sempre que muda o mês ou o ano
+watch([mes, ano], gerarRelatorio)
+onMounted(gerarRelatorio)
 </script>
 
 <style scoped>
@@ -150,6 +246,7 @@ async function gerarRelatorio() {
   border: 2px solid var(--creme-escuro); border-radius: 7px;
   font-size: 0.95rem; color: var(--text); background: var(--creme);
   transition: border-color 0.15s; box-sizing: border-box;
+  height: 44px;
 }
 .form-group select:focus, .form-group input:focus { border-color: var(--dourado); outline: none; }
 
@@ -203,7 +300,7 @@ async function gerarRelatorio() {
 }
 .card-title-bar { display: inline-block; width: 4px; height: 15px; background: var(--dourado); border-radius: 2px; }
 
-.lista-scroll { max-height: 380px; overflow-y: auto; }
+.lista-scroll { max-height: 560px; overflow-y: auto; }
 .lista-item {
   padding: 0.9rem 0.6rem; border-bottom: 1px solid var(--creme-escuro);
 }
@@ -217,4 +314,66 @@ async function gerarRelatorio() {
   padding: 0.4rem 0.6rem; border-radius: 5px;
 }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; }
+
+/* SETAS / MÊS ATUAL */
+.btn-seta {
+  flex: 0 0 auto; width: 44px; height: 44px; border-radius: 8px;
+  border: 2px solid var(--creme-escuro); background: var(--creme);
+  color: var(--marrom); font-size: 1.5rem; font-weight: 800; line-height: 1; cursor: pointer;
+}
+.btn-seta:hover { border-color: var(--dourado); }
+.form-group-ano { flex: 0 0 140px; }
+.btn-ghost { background: var(--creme-escuro); color: var(--marrom); }
+.btn-ghost:hover { background: var(--dourado-claro); }
+
+.carregando, .vazio { color: var(--text-muted); font-weight: 600; padding: 0.6rem 0.2rem; }
+.aviso-erro {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  background: #fbeaea; color: #8a2c2c; border-left: 4px solid #b94040;
+  padding: 0.8rem 1rem; border-radius: 8px; margin-bottom: 1rem; font-weight: 600;
+}
+.relatorio-resultado.atualizando { opacity: 0.6; transition: opacity 0.15s; }
+
+.resumo-sub { font-size: 0.78rem; opacity: 0.9; margin-top: 0.55rem; line-height: 1.45; font-weight: 600; }
+
+.taxa-texto { margin-bottom: 0.5rem; }
+.taxa-trilho { height: 10px; background: var(--white); border-radius: 99px; overflow: hidden; border: 1px solid var(--dourado-claro); }
+.taxa-preenchido { height: 100%; background: var(--verde); border-radius: 99px; transition: width 0.3s; }
+.taxa-nota { margin: 0.55rem 0 0; font-size: 0.8rem; font-weight: 600; color: var(--text-muted); }
+
+.card-total { margin-left: auto; color: #b94040; font-weight: 800; }
+.lista-item.cobranca { display: block; color: inherit; text-decoration: none; border-radius: 6px; }
+.lista-item.clicavel:hover { background: var(--creme); }
+.cobranca-linha { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; }
+.cobranca-saldo { font-weight: 800; color: #b94040; white-space: nowrap; }
+.cobranca-linha .item-sub { margin-top: 4px; }
+.chip-mes {
+  display: inline-block; background: var(--dourado-bg); color: var(--marrom);
+  border: 1px solid var(--dourado-claro); border-radius: 99px;
+  padding: 0 0.5rem; font-size: 0.75rem; font-weight: 700; margin-right: 0.3rem;
+}
+.item-alerta { font-size: 0.8rem; color: #9b6b3a; margin-top: 4px; font-weight: 700; display: flex; align-items: center; gap: 4px; }
+.tag-avulso { font-size: 0.72rem; font-weight: 700; color: var(--text-muted); background: var(--creme-escuro); border-radius: 99px; padding: 0.05rem 0.5rem; margin-left: 0.3rem; }
+.item-extra { font-size: 0.85rem; font-weight: 800; color: var(--verde); white-space: nowrap; }
+.status-badge {
+  font-size: 0.72rem; font-weight: 800; padding: 0.15rem 0.55rem; border-radius: 99px;
+  white-space: nowrap; background: var(--creme-escuro); color: var(--marrom);
+}
+.status-badge.status-atrasado { background: #fbeaea; color: #b94040; }
+.status-badge.status-parcial { background: var(--dourado-bg); color: #9b6b3a; }
+.status-badge.status-fechado { background: #e8eef8; color: #2f4f86; }
+
+@media (max-width: 900px) {
+  .resumo-grid { grid-template-columns: repeat(2, 1fr); }
+  .detalhes-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  .filtros-card { flex-wrap: wrap; padding: 1rem; }
+  .filtros-card .form-group { flex: 1 1 calc(50% - 0.5rem); }
+  .filtros-card .btn-seta { order: 3; flex: 1 1 calc(50% - 0.5rem); }
+  .filtros-card .btn-ghost { order: 4; flex: 1 1 100%; }
+  .resumo-valor { font-size: 1.3rem; }
+  .resumo-card { padding: 1rem 0.6rem; }
+  .page-title { font-size: 1.35rem; }
+}
 </style>
