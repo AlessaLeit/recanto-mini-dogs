@@ -1115,3 +1115,21 @@ def test_forma_de_pagamento_avulso_nao_vale_para_banho_de_pacote():
     ag = client.get(f"/api/v1/pacotes/{p['id']}/agendamentos").json()[0]
     r = client.put(f"/api/v1/agendamentos/{ag['id']}", json={"forma_pagamento_avulso": "pix"})
     assert r.status_code == 400
+
+
+def test_dashboard_traz_endereco_do_cliente_para_o_motorista():
+    """O painel do motorista mostra o endereço e o WhatsApp do cliente."""
+    cli_id = client.post("/api/v1/clientes/", json={
+        "nome": "Carla", "endereco": "Rua das Flores, 123", "whatsapp": "11999998888",
+    }).json()["id"]
+    dog_id = client.post("/api/v1/cachorros/", json={"nome": "Pipoca", "porte": "pequeno", "cliente_id": cli_id}).json()["id"]
+    pac_id = client.post("/api/v1/pacotes/", json={
+        "cachorro_id": dog_id, "tipo_plano": "mensal", "valor_cobrado": 60.0,
+        "dia_da_semana": "terca", "valor_banho_base": 60.0,
+    }).json()["id"]
+    data_ag = client.get(f"/api/v1/agendamentos/?pacote_id={pac_id}").json()[0]["data_banho"]
+
+    itens = client.get(f"/api/v1/agendamentos/dashboard/{data_ag}").json()
+    item = next(i for i in itens if i["pet_nome"] == "Pipoca")
+    assert item["cliente_endereco"] == "Rua das Flores, 123"
+    assert item["cliente_whatsapp"]

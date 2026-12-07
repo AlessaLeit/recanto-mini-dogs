@@ -138,9 +138,16 @@ def listar_agendamentos_data(
                 for c in ag.pacote.cachorros_todos
             ]
 
+        # Endereço e WhatsApp do cliente: usados no painel do motorista
+        cliente = ag.pacote.cachorro.cliente if (
+            not avulso and ag.pacote and ag.pacote.cachorro
+        ) else None
+
         ag_dict = {
             "id": ag.id,
             "pacote_id": ag.pacote_id,
+            "cliente_endereco": cliente.endereco if cliente else None,
+            "cliente_whatsapp": cliente.whatsapp if cliente else None,
             "avulso": avulso,
             "data_banho": ag.data_banho,
             "status_presenca": ag.status_presenca,

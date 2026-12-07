@@ -68,6 +68,9 @@
                 <option value="tarde">Tarde</option>
               </select>
               <button @click="carregarAgendamentos()" class="btn-refresh">↻ Atualizar</button>
+              <button @click="painelMotorista = true" class="btn-tela-cheia" title="Banhos do dia em tela cheia, para o motorista">
+                <Icone nome="telaCheia" /> Tela cheia
+              </button>
             </div>
           </div>
           <div v-if="agendamentosStore.agendamentosDashboard.length === 0" class="empty-state">
@@ -238,6 +241,11 @@
         </div>
       </div>
     </div>
+    <PainelMotorista
+      v-if="painelMotorista"
+      :data-inicial="dataSelecionada"
+      @fechar="painelMotorista = false"
+    />
   </div>
 </template>
 
@@ -252,6 +260,7 @@ import Icone from '../components/Icone.vue'
 import { iconeStatus, rotuloStatus } from '../utils/status.js'
 import CalendarioMes from '../components/CalendarioMes.vue'
 import PagamentoForm from '../components/PagamentoForm.vue'
+import PainelMotorista from '../components/PainelMotorista.vue'
 import { useAgendamentosStore } from '../stores/agendamentos.js'
 import { hojeLocal, formatarDataBR as formatarData } from '../utils/data.js'
 
@@ -266,6 +275,7 @@ const agEdit = ref(null)
 const showPagamento = ref(false)
 const pacoteSelecionado = ref(null)
 const turnoFiltro = ref('todos')
+const painelMotorista = ref(false)
 
 // Quando o filtro é "todos", agrupa manhã primeiro e tarde depois, com um
 // separador entre os dois grupos (sem separador se algum grupo estiver vazio).
@@ -699,6 +709,24 @@ onMounted(async () => {
   flex-shrink: 0;
   gap: 0.6rem;
 }
+.btn-tela-cheia {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1.5px solid var(--marrom);
+  background: var(--marrom);
+  color: var(--white);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn-tela-cheia:hover {
+  background: var(--marrom-medio);
+}
+
 .select-turno {
   padding: 0.5rem 0.75rem;
   border: 2px solid var(--creme-escuro);
