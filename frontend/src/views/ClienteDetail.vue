@@ -62,11 +62,116 @@
       </div>
     </div>
 
+    <!-- Mais de um cachorro: escolhe ver por mês (todos juntos) ou por cachorro -->
+    <div v-if="variosPets && blocos.length" class="visao-seletor" role="tablist" aria-label="Forma de visualizar os pacotes">
+      <button
+        role="tab"
+        :aria-selected="visao === 'mes'"
+        :class="['visao-btn', { ativa: visao === 'mes' }]"
+        @click="mudarVisao('mes')"
+      ><Icone nome="calendario" /> Por mês <span class="visao-extra">(todos os cachorros)</span></button>
+      <button
+        role="tab"
+        :aria-selected="visao === 'cachorro'"
+        :class="['visao-btn', { ativa: visao === 'cachorro' }]"
+        @click="mudarVisao('cachorro')"
+      ><Icone nome="lista" /> Por cachorro</button>
+    </div>
+
     <div v-if="loading" class="empty-state">Carregando...</div>
     <div v-else-if="blocos.length === 0" class="empty-state">Nenhum pacote encontrado para este cliente.</div>
 
+    <!-- ── Visão por mês: todos os cachorros do cliente juntos ── -->
+    <div v-else-if="variosPets && visao === 'mes'" class="blocos visao-mes">
+      <div v-for="mes in meses" :key="mes.chave" class="bloco-card">
+        <div class="bloco-topo">
+          <div class="bloco-mes">
+            {{ mes.mesLabel }} <span class="bloco-ano">{{ mes.anoLabel }}</span>
+          </div>
+          <div class="bloco-pacote-info">{{ mes.petsLabel }}</div>
+        </div>
+
+        <div class="bloco-corpo">
+          <div class="datas-lista">
+            <div
+              v-for="linha in mes.linhas"
+              :key="linha.chave"
+              class="data-linha"
+              :class="linha.classe"
+            >
+              <span class="data-data">{{ linha.data ? formatarData(linha.data) : 'Transporte' }}</span>
+              <span class="data-pet">{{ linha.pet }}</span>
+              <span class="data-valor">R$ {{ formatarValor(linha.valor) }}</span>
+              <span v-if="linha.extraInfo" class="data-extra">{{ linha.extraInfo }}</span>
+              <span v-if="linha.extraValor > 0" class="data-extra-valor">R$ {{ formatarValor(linha.extraValor) }}</span>
+            </div>
+            <div class="data-linha total-linha">
+              <span class="data-data">Total</span>
+              <span class="data-pet"></span>
+              <span class="data-valor">R$ {{ formatarValor(mes.total) }}</span>
+            </div>
+          </div>
+
+          <div class="bracket"></div>
+
+          <div class="total-bloco">
+            <!-- Situação de cada pacote do mês -->
+            <ul class="mes-pacotes">
+              <li v-for="b in mes.blocos" :key="b.pacote.id">
+                <router-link :to="`/pacotes/${b.pacote.id}`" class="mes-pacote-nome" title="Ver detalhes do pacote">
+                  {{ b.pacote.pet_nome }}
+                </router-link>
+                <span v-if="b.saldoRestante > 0" class="mes-pacote-falta">R$ {{ formatarValor(b.saldoRestante) }}</span>
+                <span
+                  class="status-badge"
+                  :class="`status-${b.pacote.status_pagamento}`"
+                  :title="b.pacote.status_pagamento === 'fechado' ? 'Todos os banhos já foram marcados, mas o pacote ainda não foi pago.' : null"
+                >{{ statusLabel(b.pacote.status_pagamento) }}</span>
+              </li>
+            </ul>
+
+            <div class="total-rotulo">{{ mes.falta > 0 ? 'Falta no mês' : 'Mês quitado' }}</div>
+            <div class="total-valor">R$ {{ formatarValor(mes.falta) }}</div>
+
+            <div v-if="mes.falta > 0" class="pagamento-inline">
+              <select
+                :id="'pag-mes-tipo-' + mes.chave"
+                aria-label="Forma de pagamento"
+                v-model="formMes[mes.chave].tipo_pagamento"
+                class="pag-select"
+              >
+                <option value="pix">Pix</option>
+                <option value="dinheiro">Dinheiro</option>
+                <option value="cartao_debito">Débito</option>
+                <option value="cartao_credito">Crédito</option>
+                <option value="outro">Outro</option>
+              </select>
+              <input
+                :id="'pag-mes-valor-' + mes.chave"
+                aria-label="Valor do pagamento do mês"
+                type="number"
+                step="0.01"
+                v-model.number="formMes[mes.chave].valor_pago"
+                class="pag-valor"
+              />
+              <button
+                @click="marcarPagoMes(mes)"
+                class="btn-pagar"
+                :disabled="salvandoPagamento === mes.chave"
+              >
+                {{ salvandoPagamento === mes.chave ? 'Salvando...' : 'Marcar Pago' }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Visão por pacote (agrupada por cachorro quando há mais de um) ── -->
     <div v-else class="blocos">
-      <div v-for="bloco in blocos" :key="bloco.pacote.id" class="bloco-card">
+      <template v-for="grupo in grupos" :key="grupo.nome">
+      <h2 v-if="variosPets" class="grupo-pet">{{ grupo.nome }}</h2>
+      <div v-for="bloco in grupo.blocos" :key="bloco.pacote.id" class="bloco-card">
         <div class="bloco-topo">
           <div class="bloco-mes">
             {{ bloco.mesLabel }} <span class="bloco-ano">{{ bloco.anoLabel }}</span>
@@ -160,11 +265,13 @@
           </div>
         </div>
       </div>
+      </template>
     </div>
   </div>
 </template>
 
 <script setup>
+import Icone from '../components/Icone.vue'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import clienteApi from '../api/clientes.js'
@@ -276,6 +383,7 @@ const blocos = computed(() => {
 
     return {
       pacote,
+      dataRef,
       agendamentos: agendamentosOrdenados,
       mesLabel: mesesNomes[dataRef.getMonth()],
       anoLabel: dataRef.getFullYear(),
@@ -287,6 +395,122 @@ const blocos = computed(() => {
     }
   })
 })
+
+// ── Visões: por mês (todos os cachorros) ou por cachorro ───────────────────
+const CHAVE_VISAO = 'cliente-detalhe-visao'
+function lerVisao() {
+  try { return localStorage.getItem(CHAVE_VISAO) === 'cachorro' ? 'cachorro' : 'mes' } catch { return 'mes' }
+}
+const visao = ref(lerVisao())
+function mudarVisao(v) {
+  visao.value = v
+  try { localStorage.setItem(CHAVE_VISAO, v) } catch { /* sem armazenamento: só não lembra a escolha */ }
+}
+
+// Cliente com mais de um cachorro (cadastrados ou nos pacotes).
+const variosPets = computed(() => {
+  const nomes = new Set((cliente.value?.cachorros || []).map(c => c.nome))
+  for (const p of pacotes.value) for (const c of (p.cachorros || [])) nomes.add(c.nome)
+  return nomes.size > 1
+})
+
+// Pacotes agrupados por cachorro (pacote com vários cachorros forma o próprio grupo).
+const grupos = computed(() => {
+  if (!variosPets.value) return [{ nome: '', blocos: blocos.value }]
+  const mapa = new Map()
+  for (const b of blocos.value) {
+    const nome = b.pacote.pet_nome || 'Sem pet'
+    if (!mapa.has(nome)) mapa.set(nome, [])
+    mapa.get(nome).push(b)
+  }
+  return [...mapa.entries()]
+    .sort((a, b) => a[0].localeCompare(b[0], 'pt-BR'))
+    .map(([nome, lista]) => ({ nome, blocos: lista }))
+})
+
+// Um card por mês com todos os pacotes do cliente daquele mês.
+const formMes = reactive({})
+const meses = computed(() => {
+  const mapa = new Map()
+  for (const b of blocos.value) {
+    const ref = b.dataRef
+    const chave = `${ref.getFullYear()}-${String(ref.getMonth() + 1).padStart(2, '0')}`
+    if (!mapa.has(chave)) mapa.set(chave, { chave, mesLabel: b.mesLabel, anoLabel: b.anoLabel, blocos: [] })
+    mapa.get(chave).blocos.push(b)
+  }
+  return [...mapa.values()]
+    .sort((a, b) => b.chave.localeCompare(a.chave))
+    .map(mes => {
+      mes.blocos.sort((a, b) => (a.pacote.pet_nome || '').localeCompare(b.pacote.pet_nome || '', 'pt-BR'))
+      const linhas = []
+      for (const b of mes.blocos) {
+        for (const ag of b.agendamentos) {
+          linhas.push({
+            chave: 'ag-' + ag.id,
+            data: ag.data_banho,
+            pet: b.pacote.pet_nome,
+            valor: ag.valor_banho_dia ?? b.valorBanhoEquivalente,
+            classe: ag.status_presenca,
+            extraInfo: ag.extras?.info || '',
+            extraValor: ag.extras?.valor_extra || 0,
+          })
+        }
+      }
+      linhas.sort((a, b) => a.data.localeCompare(b.data) || (a.pet || '').localeCompare(b.pet || '', 'pt-BR'))
+      for (const b of mes.blocos) {
+        if (b.pacote.valor_transporte > 0) {
+          linhas.push({ chave: 'tr-' + b.pacote.id, data: null, pet: b.pacote.pet_nome, valor: b.pacote.valor_transporte, classe: 'transporte' })
+        }
+      }
+      const falta = mes.blocos.reduce((s, b) => s + b.saldoRestante, 0)
+      if (!formMes[mes.chave]) formMes[mes.chave] = { tipo_pagamento: 'pix', valor_pago: Number(falta.toFixed(2)) }
+      return {
+        ...mes,
+        linhas,
+        total: mes.blocos.reduce((s, b) => s + b.total, 0),
+        falta,
+        petsLabel: mes.blocos.map(b => b.pacote.pet_nome).join(' · '),
+      }
+    })
+})
+
+// Pagamento do mês: quita os pacotes do mês um por um — primeiro os atrasados,
+// depois o mais antigo. O que passar do total vai para o último, e a sobra vira
+// crédito como sempre.
+async function marcarPagoMes(mes) {
+  const dados = formMes[mes.chave]
+  if (!dados.valor_pago || dados.valor_pago <= 0) {
+    alert('Informe um valor válido.')
+    return
+  }
+  const atrasado = (b) => (b.pacote.status_pagamento === 'atrasado' ? 0 : 1)
+  const pendentes = mes.blocos
+    .filter(b => b.saldoRestante > 0.001)
+    .sort((a, b) => (atrasado(a) - atrasado(b)) || (a.pacote.id - b.pacote.id))
+  if (!pendentes.length) return
+  salvandoPagamento.value = mes.chave
+  let restante = Math.round(dados.valor_pago * 100) / 100
+  try {
+    for (let i = 0; i < pendentes.length && restante > 0.001; i++) {
+      const ultimo = i === pendentes.length - 1
+      const parte = ultimo ? restante : Math.min(restante, pendentes[i].saldoRestante)
+      await pacotesStore.registrarPagamento(pendentes[i].pacote.id, {
+        valor_pago: Math.round(parte * 100) / 100,
+        data_pagamento: hojeLocal(),
+        tipo_pagamento: dados.tipo_pagamento,
+        fechar_pacote: false
+      })
+      restante = Math.round((restante - parte) * 100) / 100
+    }
+    delete formMes[mes.chave]
+    for (const b of mes.blocos) delete formPagamento[b.pacote.id]
+  } catch (err) {
+    alert('Erro ao registrar pagamento: ' + (err.response?.data?.detail || err.message))
+  } finally {
+    salvandoPagamento.value = null
+    await carregarTudo()
+  }
+}
 
 // ── Crédito (pagamento adiantado) ───────────────────────────────────────
 const credito = ref({ saldo: 0, creditos: [] })
@@ -379,6 +603,7 @@ async function marcarPago(pacote) {
       tipo_pagamento: dados.tipo_pagamento,
       fechar_pacote: false
     })
+    delete formPagamento[pacote.id]
     await carregarTudo()
   } catch (err) {
     alert('Erro ao registrar pagamento: ' + (err.response?.data?.detail || err.message))
@@ -440,6 +665,36 @@ onMounted(carregarTudo)
 
 /* BLOCOS */
 .blocos { display: flex; flex-direction: column; gap: 1.2rem; }
+
+.visao-seletor {
+  display: inline-flex; gap: 0.3rem; padding: 0.3rem;
+  background: var(--creme-escuro); border-radius: 10px; margin-bottom: 1.2rem;
+}
+.visao-btn {
+  display: inline-flex; align-items: center; gap: 0.4rem;
+  border: none; background: transparent; cursor: pointer;
+  padding: 0.5rem 0.9rem; border-radius: 8px;
+  font-weight: 700; font-size: 0.88rem; color: var(--text-muted);
+}
+.visao-btn.ativa { background: var(--white, #fff); color: var(--marrom); box-shadow: 0 1px 3px rgba(0,0,0,0.12); }
+.visao-btn:focus-visible { outline: 2px solid var(--dourado); outline-offset: 1px; }
+
+.grupo-pet {
+  margin: 0.6rem 0 -0.4rem; font-size: 1.05rem; font-weight: 800; color: var(--marrom);
+  display: flex; align-items: center; gap: 0.5rem;
+}
+.grupo-pet::before { content: ''; width: 4px; height: 1.1rem; background: var(--dourado); border-radius: 2px; }
+
+.data-pet { color: var(--text-muted); font-weight: 600; }
+/* Por mês: colunas fixas (data | cachorro | valor) para os valores ficarem alinhados */
+.visao-mes .data-data { flex: 0 0 96px; }
+.visao-mes .data-pet { flex: 0 0 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.mes-pacotes { list-style: none; margin: 0 0 0.6rem; padding: 0; width: 100%; display: flex; flex-direction: column; gap: 0.35rem; }
+.mes-pacotes li { display: flex; align-items: center; gap: 0.4rem; font-size: 0.82rem; flex-wrap: wrap; justify-content: center; }
+.mes-pacote-nome { font-weight: 800; color: var(--marrom); text-decoration: none; }
+.mes-pacote-nome:hover { text-decoration: underline; }
+.mes-pacote-falta { color: var(--text); font-weight: 600; }
 .bloco-card {
   background: var(--white); border-radius: var(--radius);
   padding: 1.3rem 1.4rem; box-shadow: var(--shadow);
@@ -468,7 +723,7 @@ onMounted(carregarTudo)
 .data-linha.pendente  { border-left-color: var(--dourado); }
 .data-linha.transporte { border-left-color: var(--marrom-claro); font-style: italic; color: var(--text-muted); }
 .data-data { font-weight: 700; color: var(--marrom); min-width: 78px; }
-.data-valor { font-weight: 700; }
+.data-valor { font-weight: 700; white-space: nowrap; }
 .data-extra { color: var(--text-muted); font-size: 0.82rem; }
 .data-extra-valor { color: var(--verde); font-weight: 700; font-size: 0.82rem; margin-left: -0.3rem; }
 .sem-datas { color: var(--text-muted); font-style: italic; font-size: 0.88rem; padding: 0.5rem; }
@@ -593,5 +848,9 @@ onMounted(carregarTudo)
   .bloco-corpo { flex-direction: column; }
   .bracket { width: 100%; height: 2px; margin: 1rem 0; }
   .total-bloco { width: 100%; }
+  .visao-mes .data-data { flex-basis: 84px; }
+  .visao-mes .data-pet { flex-basis: 70px; }
+  .visao-btn { padding: 0.45rem 0.7rem; font-size: 0.85rem; white-space: nowrap; }
+  .visao-extra { display: none; }
 }
 </style>
