@@ -216,18 +216,34 @@ def montar_dados_comanda(pacote) -> Dict[str, Any]:
             "qtd_pets": len(presentes) if total_cachorros > 1 else 1,
         })
 
+    # Banhos ainda pendentes (comanda enviada antes de fechar o pacote)
+    # continuam previstos pelo valor do dia.
+    pendentes_qtd = sum(1 for ag in pacote.agendamentos if ag.status_presenca == "pendente")
+    pendentes_valor = round(pendentes_qtd * (pacote.valor_banho_equivalente or 0.0), 2)
+
+    total = round(pacote.valor_devido, 2)
+    soma_linhas = round(
+        sum(b["valor"] + b["extra_valor"] for b in linhas_banhos)
+        + (pacote.valor_transporte or 0.0) + pendentes_valor, 2
+    )
+    ajuste = round(total - soma_linhas, 2)
+    if abs(ajuste) < 0.01:
+        ajuste = 0.0
+
     return {
         "pet_nome": pacote.pet_nome or "Pacote",
         "cliente_nome": pacote.cliente_nome,
         "mes_label": mes_label,
         "banhos": linhas_banhos,
         "transporte": pacote.valor_transporte or 0.0,
-        # Total = o que foi feito: banhos concluídos (só os pets presentes),
-        # extras desses dias e transporte. Banho com falta não é cobrado, então
-        # a conta da comanda sempre fecha com as linhas listadas.
-        "total": round(
-            sum(b["valor"] + b["extra_valor"] for b in linhas_banhos) + (pacote.valor_transporte or 0.0), 2
-        ),
+        "pendentes_qtd": pendentes_qtd,
+        "pendentes_valor": pendentes_valor,
+        # Diferença entre o valor combinado do pacote e a soma das linhas
+        # (ex.: desconto negociado). Negativo = desconto.
+        "ajuste": ajuste,
+        # Total = valor devido do pacote: banho com falta não é cobrado e extra
+        # de banho feito é. Com o ajuste, a conta da comanda sempre fecha.
+        "total": total,
         "status_label": _STATUS_LABELS.get(pacote.status_pagamento, pacote.status_pagamento),
     }
 
@@ -266,6 +282,12 @@ def formatar_comanda_mensagem(pacote) -> str:
 
     if dados["transporte"]:
         linhas.append(f"🚗 Transporte: R$ {_moeda(dados['transporte'])}")
+    if dados.get("pendentes_qtd"):
+        linhas.append(f"⏳ Banhos a realizar ({dados['pendentes_qtd']}): R$ {_moeda(dados['pendentes_valor'])}")
+    if dados.get("ajuste"):
+        rotulo = "Desconto do pacote" if dados["ajuste"] < 0 else "Ajuste do pacote"
+        sinal = "-" if dados["ajuste"] < 0 else "+"
+        linhas.append(f"🏷️ {rotulo}: {sinal}R$ {_moeda(abs(dados['ajuste']))}")
 
     linhas.append("")
     linhas.append(f"💰 *Total: R$ {_moeda(dados['total'])}*")

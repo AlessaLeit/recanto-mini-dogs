@@ -39,6 +39,10 @@
       <div class="info-card clickable" @click="abrirEditarPacote" title="Clique para editar valores">
         <span class="info-label">Valor Pacote</span>
         <span class="info-value">R$ {{ formatarValor(pacote?.valor_cobrado) }}</span>
+        <span class="info-sub" v-if="temAjuste" :title="detalheAjuste">
+          Valor final: <strong>R$ {{ formatarValor(valorDevido(pacote)) }}</strong>
+        </span>
+        <span class="info-sub" v-if="temAjuste">{{ detalheAjuste }}</span>
       </div>
 
       <div class="info-card status-pago">
@@ -145,6 +149,19 @@
     >
       <h3 class="section-title"><span class="section-title-bar"></span> Histórico de Pagamentos</h3>
 
+      <!-- Pacote antigo, resolvido antes da regra "falta não é cobrada":
+           pago a mais do que o valor final, sem a sobra ter virado crédito. -->
+      <div v-if="sobraParaCredito > 0" class="credito-aberto" role="status">
+        <Icone nome="alerta" />
+        <span>
+          <strong>Pago R$ {{ formatarValor(sobraParaCredito) }} a mais</strong> que o valor final
+          (banho com falta não é cobrado).
+        </span>
+        <button class="btn btn-ghost btn-sm" :disabled="convertendoSobra" @click="converterSobraAction">
+          {{ convertendoSobra ? 'Convertendo...' : 'Transformar em crédito' }}
+        </button>
+      </div>
+
       <!-- Crédito do cliente ainda não descontado: avisa em qualquer pacote dele. -->
       <div v-if="pacote?.cliente_credito_aberto > 0" class="credito-aberto" role="status">
         <Icone nome="dinheiro" />
@@ -165,13 +182,13 @@
           </tr>
         </thead>
         <tbody>
-          <tr v-for="pg in pacote.pagamentos" :key="pg.id">
+          <tr v-for="pg in pacote.pagamentos" :key="pg.id" :class="{ 'linha-estorno': pg.valor_pago < 0 }">
             <td><strong>{{ formatarData(pg.data_pagamento) }}</strong></td>
             <td>R$ {{ formatarValor(pg.valor_pago) }}</td>
             <td>{{ formatarTipoPagamento(pg.tipo_pagamento) }}</td>
             <td class="col-observacao">{{ pg.observacao || '-' }}</td>
             <td>
-              <div class="acoes">
+              <div class="acoes" v-if="pg.valor_pago >= 0">
                 <button @click="abrirEditarPagamento(pg)" class="btn-acao btn-acao-ghost" title="Editar pagamento" aria-label="Editar pagamento"><svg class="icone-acao" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
                 <button @click="confirmarRemoverPagamento(pg)" class="btn-acao btn-acao-perigo" title="Excluir pagamento" aria-label="Excluir pagamento"><svg class="icone-acao" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button>
               </div>
@@ -183,7 +200,9 @@
             <td>R$ {{ formatarValor(cg.valor) }}</td>
             <td>Crédito</td>
             <td class="col-observacao">
-              Pagou a mais: a sobra virou crédito do cliente.
+              {{ (cg.observacao || '').includes('falta')
+                ? 'Banho com falta não é cobrado: o que foi pago por ele virou crédito do cliente.'
+                : 'Pagou a mais: a sobra virou crédito do cliente.' }}
               <span v-if="cg.saldo <= 0.001" class="credito-situacao usado">Já descontado no próximo pacote.</span>
               <span v-else-if="cg.saldo < cg.valor" class="credito-situacao aberto">
                 R$ {{ formatarValor(cg.valor - cg.saldo) }} já descontado; R$ {{ formatarValor(cg.saldo) }} em aberto.
@@ -505,10 +524,12 @@
 </template>
 
 <script setup>
+import { valorDevido, saldoDoPacote } from '../utils/valor.js'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { usePacotesStore } from '../stores/pacotes.js'
 import { hojeLocal } from '../utils/data.js'
+import pacoteApi from '../api/pacotes.js'
 import Icone from '../components/Icone.vue'
 import { iconeStatus, rotuloStatus } from '../utils/status.js'
 
@@ -553,10 +574,19 @@ const sugestaoVisivel = ref(false)
 
 const pacoteId = computed(() => Number.parseInt(route.params.id, 10))
 
-const valorRestante = computed(() => {
-  if (!pacote.value) return 0;
-  return (pacote.value.valor_cobrado || 0) - (pacote.value.valor_pago || 0);
-});
+const valorRestante = computed(() => saldoDoPacote(pacote.value));
+
+// Falta não é cobrada e extra é somado: mostra o valor final quando muda
+const temAjuste = computed(() =>
+  !!pacote.value && Math.abs(valorDevido(pacote.value) - (pacote.value.valor_cobrado || 0)) >= 0.01
+)
+const detalheAjuste = computed(() => {
+  const a = pacote.value?.ajustes_banhos || {}
+  const partes = []
+  if (a.qtd_faltas) partes.push(`${a.qtd_faltas} falta(s): -R$ ${formatarValor(a.faltas)}`)
+  if (a.extras) partes.push(`extras: +R$ ${formatarValor(a.extras)}`)
+  return partes.join(' · ')
+})
 
 // Quantidade de cachorros do pacote (principal + adicionais). Pacotes com mais
 // de um cachorro banham juntos no mesmo dia, então o valor do dia soma o valor
@@ -680,7 +710,7 @@ async function salvarNovaData() {
 function abrirPagamento() {
   pagamentoEditando.value = null
   formPagamento.value = {
-    valor_pago: valorRestante.value > 0 ? valorRestante.value : pacote.value.valor_cobrado,
+    valor_pago: valorRestante.value > 0 ? valorRestante.value : valorDevido(pacote.value),
     data_pagamento: hojeLocal(),
     tipo_pagamento: 'pix',
     fechar_pacote: false,
@@ -698,6 +728,30 @@ async function fecharPacoteAction() {
     alert('Erro ao fechar pacote: ' + (err.response?.data?.detail || err.message || err))
   } finally {
     fechandoPacote.value = false
+  }
+}
+
+const convertendoSobra = ref(false)
+const sobraParaCredito = computed(() => {
+  if (!pacote.value || !todosBanhosResolvidos.value) return 0
+  const sobra = Math.round(((pacote.value.valor_pago || 0) - valorDevido(pacote.value)) * 100) / 100
+  return sobra >= 0.01 ? sobra : 0
+})
+
+async function converterSobraAction() {
+  const ok = confirm(
+    `Transformar R$ ${formatarValor(sobraParaCredito.value)} em crédito do cliente?\n\n` +
+    'O valor sai deste pacote e é descontado no próximo.'
+  )
+  if (!ok) return
+  convertendoSobra.value = true
+  try {
+    await pacoteApi.converterSobra(pacoteId.value)
+    await carregarPacote()
+  } catch (err) {
+    alert('Erro ao converter: ' + (err.response?.data?.detail || err.message || err))
+  } finally {
+    convertendoSobra.value = false
   }
 }
 
@@ -1262,6 +1316,7 @@ onMounted(carregarPacote)
   max-width: 360px;
 }
 .pagamentos-table tr.linha-credito td { background: var(--verde-bg); }
+.pagamentos-table tr.linha-estorno td { color: var(--texto-suave, #7a6a55); font-style: italic; }
 .credito-situacao { display: block; font-weight: 700; font-size: 0.82rem; margin-top: 0.15rem; }
 .credito-situacao.usado { color: var(--verde); }
 .credito-situacao.aberto { color: #8b5e00; }
@@ -1273,6 +1328,7 @@ onMounted(carregarPacote)
   font-size: 0.9rem;
 }
 .credito-aberto strong { color: var(--verde); }
+.credito-aberto .btn-sm { margin-left: auto; padding: 0.35rem 0.8rem; font-size: 0.82rem; white-space: nowrap; }
 
 /* ── BOTÕES GERAIS ── */
 .btn {

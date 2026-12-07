@@ -83,6 +83,10 @@ def test_reimprimir_comanda_exige_token(client_sem_auth):
     assert r.status_code == 401
 
 
+def test_converter_sobra_exige_token(client_sem_auth):
+    assert client_sem_auth.post("/api/v1/pacotes/1/converter-sobra").status_code == 401
+
+
 def test_token_invalido_e_rejeitado(client_sem_auth):
     resp = client_sem_auth.get("/api/v1/clientes/", headers={"Authorization": "Bearer lixo"})
     assert resp.status_code == 401

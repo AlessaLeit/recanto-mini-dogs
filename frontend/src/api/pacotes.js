@@ -24,6 +24,8 @@ export const pacoteApi = {
 
   reabrir: (id) => api.patch(`/pacotes/${id}/reabrir`),
 
+  converterSobra: (id) => api.post(`/pacotes/${id}/converter-sobra`),
+
   enviarComanda: (id) => api.post(`/pacotes/${id}/enviar-comanda`),
 
   // Agendamentos

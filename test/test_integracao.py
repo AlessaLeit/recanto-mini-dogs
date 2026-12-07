@@ -695,6 +695,105 @@ def test_sobra_nao_paga_pacote_de_outro_pet_nem_pacote_anterior():
     assert client.get(f"/api/v1/pacotes/{_proximo_pacote(d['id'], p1['id'])['id']}").json()["valor_pago"] == 30
 
 
+def test_falta_nao_e_cobrada_e_sobra_vira_credito_ao_fechar():
+    """Regra (b): pagou o pacote inteiro adiantado e o cachorro faltou num banho."""
+    c, d, p1 = _cliente_pet_pacote(valor=151)  # 2 banhos de 75,50
+    _pagar(p1["id"], 151)
+    ags = client.get(f"/api/v1/pacotes/{p1['id']}/agendamentos").json()
+    client.put(f"/api/v1/agendamentos/{ags[0]['id']}", json={"status_presenca": "concluido"})
+    client.put(f"/api/v1/agendamentos/{ags[1]['id']}", json={"status_presenca": "faltou"})  # fecha sozinho
+
+    p1 = client.get(f"/api/v1/pacotes/{p1['id']}").json()
+    assert p1["fechado"] is True
+    assert p1["valor_devido"] == 75.5
+    assert p1["valor_pago"] == 75.5 and p1["status_pagamento"] == "pago"
+    estorno = [pg for pg in p1["pagamentos"] if pg["valor_pago"] < 0]
+    assert len(estorno) == 1 and estorno[0]["valor_pago"] == -75.5
+    assert estorno[0]["observacao"].startswith("Sobra virou crédito (1 banho(s) com falta")
+    assert [g["valor"] for g in p1["creditos_gerados"]] == [75.5]
+
+    # O próximo pacote já nasce com os R$ 75,50 descontados
+    p2 = client.get(f"/api/v1/pacotes/{_proximo_pacote(d['id'], p1['id'])['id']}").json()
+    assert p2["valor_pago"] == 75.5
+    assert _saldo_credito(c["id"]) == 0
+
+    # Fechar de novo (reabrir/fechar) não gera crédito em dobro
+    client.patch(f"/api/v1/pacotes/{p1['id']}/reabrir")
+    client.patch(f"/api/v1/pacotes/{p1['id']}/fechar")
+    p1 = client.get(f"/api/v1/pacotes/{p1['id']}").json()
+    assert len([pg for pg in p1["pagamentos"] if pg["valor_pago"] < 0]) == 1
+
+
+def test_converter_sobra_de_pacote_antigo_em_credito():
+    """Pacote resolvido antes da regra, sem passar pelo fechamento: botão manual."""
+    c, d, p1 = _cliente_pet_pacote(valor=151)
+    ags = client.get(f"/api/v1/pacotes/{p1['id']}/agendamentos").json()
+    url = f"/api/v1/pacotes/{p1['id']}/converter-sobra"
+    assert client.post(url).status_code == 400  # banhos pendentes
+
+    # Simula o pacote antigo: banhos resolvidos e pago cheio, sem conversão
+    client.put(f"/api/v1/agendamentos/{ags[0]['id']}", json={"status_presenca": "concluido"})
+    client.patch(f"/api/v1/pacotes/{p1['id']}/reabrir")
+    db = TestingSessionLocal()
+    try:
+        from datetime import date
+        from app.models import Agendamento, Pagamento
+        db.get(Agendamento, ags[1]["id"]).status_presenca = "faltou"
+        db.add(Pagamento(pacote_id=p1["id"], valor_pago=151, data_pagamento=date(2026, 12, 1), tipo_pagamento="pix"))
+        db.commit()
+    finally:
+        db.close()
+
+    r = client.post(url)
+    assert r.status_code == 200, r.text
+    assert r.json()["valor_pago"] == 75.5
+    assert _saldo_credito(c["id"]) == 75.5  # sem próximo pacote ainda: fica aberto
+    assert client.post(url).status_code == 400  # não converte duas vezes
+    assert client.post("/api/v1/pacotes/999999/converter-sobra").status_code == 404
+
+
+def test_falta_reduz_o_que_falta_pagar_e_status_fica_pago():
+    c, d, p1 = _cliente_pet_pacote(valor=151)
+    ags = client.get(f"/api/v1/pacotes/{p1['id']}/agendamentos").json()
+    client.put(f"/api/v1/agendamentos/{ags[0]['id']}", json={"status_presenca": "concluido"})
+    client.put(f"/api/v1/agendamentos/{ags[1]['id']}", json={"status_presenca": "faltou"})
+    p1 = client.get(f"/api/v1/pacotes/{p1['id']}").json()
+    assert p1["valor_devido"] == 75.5 and p1["status_pagamento"] != "pago"
+
+    _pagar(p1["id"], 75.5)
+    p1 = client.get(f"/api/v1/pacotes/{p1['id']}").json()
+    assert p1["status_pagamento"] == "pago"
+    assert not [pg for pg in p1["pagamentos"] if pg["valor_pago"] < 0]
+    assert _saldo_credito(c["id"]) == 0
+
+
+def test_desconto_negociado_continua_valendo_com_falta():
+    """Pacote de 2 banhos de 80 cobrado por 150: a falta tira o banho (80) e o desconto de 10 continua."""
+    c = client.post("/api/v1/clientes/", json={"nome": "Cliente Desconto"}).json()
+    d = client.post("/api/v1/cachorros/", json={"cliente_id": c["id"], "nome": "Mel", "porte": "medio"}).json()
+    p = client.post("/api/v1/pacotes/", json={
+        "cachorro_id": d["id"], "tipo_plano": "quinzenal", "dia_da_semana": "terca",
+        "valor_banho_base": 80, "valor_cobrado": 150}).json()
+    ags = client.get(f"/api/v1/pacotes/{p['id']}/agendamentos").json()
+    client.put(f"/api/v1/agendamentos/{ags[1]['id']}", json={"status_presenca": "faltou"})
+    p = client.get(f"/api/v1/pacotes/{p['id']}").json()
+    assert p["valor_devido"] == 70
+    assert p["ajustes_banhos"]["qtd_faltas"] == 1
+
+    # A comanda mostra o desconto numa linha própria e soma certo
+    from app.services import whatsapp_service
+    from app.models import Pacote
+    client.put(f"/api/v1/agendamentos/{ags[0]['id']}", json={"status_presenca": "concluido"})
+    db = TestingSessionLocal()
+    try:
+        dados = whatsapp_service.montar_dados_comanda(db.get(Pacote, p["id"]))
+        texto = whatsapp_service.formatar_comanda_mensagem(db.get(Pacote, p["id"]))
+    finally:
+        db.close()
+    assert dados["total"] == 70 and dados["ajuste"] == -10
+    assert "Desconto do pacote: -R$ 10,00" in texto and "Total: R$ 70,00" in texto
+
+
 # --- Pagamento adiantado (crédito sem pacote) ---
 
 def test_pagamento_adiantado_fica_aberto_e_entra_no_proximo_pacote():

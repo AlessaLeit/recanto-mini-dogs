@@ -95,6 +95,7 @@ class CreditoGeradoResponse(BaseModel):
     valor: float
     saldo: float
     data_pagamento: date
+    observacao: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -224,6 +225,9 @@ class PacoteResponse(BaseModel):
     valor_banho_equivalente: float = 0.0
     valor_banho_por_cachorro: Dict[str, float] = Field(default_factory=dict)
     valor_pago: float = 0.0
+    # Valor combinado ajustado pelas faltas (não cobradas) e extras (cobrados)
+    valor_devido: float = 0.0
+    ajustes_banhos: Dict[str, float] = Field(default_factory=dict)
     pagamentos: List[PagamentoResponse] = []
     creditos_gerados: List[CreditoGeradoResponse] = []
     cliente_credito_aberto: float = 0.0

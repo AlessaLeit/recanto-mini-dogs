@@ -82,7 +82,7 @@ class RelatorioService:
             )
         ).all()
 
-        return sum(p.valor_cobrado for p in pacotes)
+        return sum(p.valor_devido for p in pacotes)
 
     def _calcular_receita_recebida(self, ano: int, mes: int) -> float:
         """Calcula receita efetivamente recebida no mês (soma dos pagamentos registrados)."""
@@ -110,7 +110,7 @@ class RelatorioService:
             resultado.append({
                 "pacote_id": p.id,
                 "tipo_plano": p.tipo_plano.value,
-                "valor_cobrado": p.valor_cobrado,
+                "valor_cobrado": p.valor_devido,
                 "valor_pago": p.valor_pago_total,
                 "status_pagamento": p.status_pagamento,
                 "criado_em": p.criado_em.isoformat(),

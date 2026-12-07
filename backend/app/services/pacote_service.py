@@ -179,7 +179,7 @@ class PacoteService:
         # pagamento dele; o excedente vira crédito do cliente, para ser usado
         # no próximo pacote. Sem isso, o dinheiro extra ficaria escondido
         # dentro de um pacote já quitado.
-        falta = round((pacote.valor_cobrado or 0.0) - (pacote.valor_pago_total or 0.0), 2)
+        falta = round((pacote.valor_devido or 0.0) - (pacote.valor_pago_total or 0.0), 2)
         excedente = round(valor_pago - falta, 2) if falta > 0 else round(valor_pago, 2)
         valor_no_pacote = round(valor_pago - excedente, 2) if excedente > 0 else valor_pago
 
@@ -217,10 +217,21 @@ class PacoteService:
             self.db.refresh(pacote)
 
         if fechar_pacote:
-            comanda_service.processar_fechamento(self.db, pacote)
-            self.criar_pacote_seguinte(pacote)
+            self.apos_fechar(pacote)
 
         return pacote.to_dict()
+
+    def apos_fechar(self, pacote: Pacote) -> None:
+        """
+        Passos de quando um pacote fecha: o que foi pago a mais (banho com
+        falta não é cobrado) vira crédito, a comanda é despachada e o pacote
+        do mês seguinte é criado (já usando esse crédito).
+        """
+        from app.services import credito_service
+        credito_service.converter_sobra_em_credito(self.db, pacote)
+        self.db.refresh(pacote)
+        comanda_service.processar_fechamento(self.db, pacote)
+        self.criar_pacote_seguinte(pacote)
 
     def fechar_se_completo(self, pacote_id: int) -> Optional[Pacote]:
         """
@@ -252,8 +263,7 @@ class PacoteService:
         self.db.commit()
         self.db.refresh(pacote)
 
-        comanda_service.processar_fechamento(self.db, pacote)
-        self.criar_pacote_seguinte(pacote)
+        self.apos_fechar(pacote)
         return pacote
 
     def criar_pacote_seguinte(self, pacote_fechado: Pacote) -> Optional[Pacote]:

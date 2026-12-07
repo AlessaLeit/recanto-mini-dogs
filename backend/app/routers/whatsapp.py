@@ -77,7 +77,7 @@ def listar_comandas_pendentes(db: Session = Depends(get_db)):
             "pet_nome": item.pacote.pet_nome,
             "cliente_whatsapp": item.pacote.cliente_whatsapp,
             "sem_whatsapp": not item.pacote.cliente_whatsapp,
-            "total": item.pacote.valor_cobrado,
+            "total": item.pacote.valor_devido,
             "criado_em": item.criado_em,
             "ultimo_erro": item.ultimo_erro,
         }
@@ -95,7 +95,7 @@ def buscar_comandas_enviadas(busca: str = "", db: Session = Depends(get_db)):
             "pacote_id": item.pacote_id,
             "cliente_nome": item.pacote.cliente_nome,
             "pet_nome": item.pacote.pet_nome,
-            "total": item.pacote.valor_cobrado,
+            "total": item.pacote.valor_devido,
             "enviado_em": item.enviado_em,
         }
         for item in itens

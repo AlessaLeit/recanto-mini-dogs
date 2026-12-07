@@ -283,8 +283,28 @@ def fechar_pacote(pacote_id: int, db: Session = Depends(get_db)):
     pacote.fechado = True
     db.commit()
     db.refresh(pacote)
-    comanda_service.processar_fechamento(db, pacote)
-    PacoteService(db).criar_pacote_seguinte(pacote)
+    PacoteService(db).apos_fechar(pacote)
+    db.refresh(pacote)
+    return schemas.PacoteResponse.model_validate(pacote).model_dump()
+
+
+@router.post("/{pacote_id}/converter-sobra", response_model=schemas.PacoteResponse)
+def converter_sobra_em_credito(pacote_id: int, db: Session = Depends(get_db)):
+    """
+    Para pacotes que já estavam resolvidos antes da regra "falta não é
+    cobrada": o que foi pago a mais sai do pacote e vira crédito do cliente,
+    descontado no próximo pacote (o mesmo que acontece ao fechar).
+    """
+    from app.services import credito_service
+    pacote = db.query(models.Pacote).filter(models.Pacote.id == pacote_id).first()
+    if not pacote:
+        raise HTTPException(status_code=404, detail="Pacote não encontrado")
+    if any(ag.status_presenca == "pendente" for ag in pacote.agendamentos):
+        raise HTTPException(status_code=400, detail="Ainda há banho pendente: a sobra só vira crédito com todos os banhos marcados.")
+    if credito_service.sobra_do_pacote(pacote) < 0.01:
+        raise HTTPException(status_code=400, detail="Este pacote não tem valor pago a mais.")
+    credito_service.converter_sobra_em_credito(db, pacote)
+    db.refresh(pacote)
     return schemas.PacoteResponse.model_validate(pacote).model_dump()
 
 

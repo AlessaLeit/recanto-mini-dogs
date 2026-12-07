@@ -7,6 +7,9 @@
       <p class="pacote-info">
     Pacote <strong>{{ pacote?.tipo_plano }}</strong> —
     Valor cobrado: <strong>R$ {{ formatarValor(pacote?.valor_cobrado) }}</strong>
+    <template v-if="pacote && Math.abs(valorDevido(pacote) - (pacote.valor_cobrado || 0)) >= 0.01">
+      <br/>Valor final (faltas não cobradas / extras): <strong>R$ {{ formatarValor(valorDevido(pacote)) }}</strong>
+    </template>
     <br/>
     <span v-if="pacote?.valor_pago > 0">Já pago: <strong>R$ {{ formatarValor(pacote?.valor_pago) }}</strong></span>
   </p>
@@ -52,7 +55,7 @@
 </template>
 
 <script setup>
-import { formatarValor } from '../utils/valor.js'
+import { formatarValor, valorDevido, saldoDoPacote } from '../utils/valor.js'
 import { ref, watch } from 'vue'
 import Icone from './Icone.vue'
 import { hojeLocal } from '../utils/data.js'
@@ -68,7 +71,7 @@ const form = ref({
 
 watch(() => props.pacote, (novo) => { 
   if (novo) {
-    form.value.valor_pago = novo.valor_cobrado - (novo.valor_pago || 0)
+    form.value.valor_pago = saldoDoPacote(novo)
   }
 })
 

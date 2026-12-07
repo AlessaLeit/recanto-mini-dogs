@@ -242,7 +242,7 @@
 </template>
 
 <script setup>
-import { formatarValor } from '../utils/valor.js'
+import { formatarValor, valorDevido } from '../utils/valor.js'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useClientesStore } from '../stores/clientes'
@@ -348,7 +348,7 @@ const pacotesAtivosFiltrados = computed(() =>
   pacotesStore.pacotesAtivos.filter(p => dentroDoPeriodo(p.criado_em))
 )
 const receitaPrevistaFiltrada = computed(() =>
-  pacotesAtivosFiltrados.value.reduce((sum, p) => sum + (Number(p.valor_cobrado) || 0), 0)
+  pacotesAtivosFiltrados.value.reduce((sum, p) => sum + valorDevido(p), 0)
 )
 
 // Data do último banho do pacote: é quando o ciclo se encerra, já que o

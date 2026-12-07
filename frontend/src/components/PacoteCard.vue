@@ -17,6 +17,10 @@
         <span class="info-label"><Icone nome="etiqueta" /> Valor Cobrado</span>
         <span class="info-val">R$ {{ formatarValor(pacote.valor_cobrado) }}</span>
       </div>
+      <div class="info-row" v-if="temAjuste">
+        <span class="info-label"><Icone nome="lista" /> Valor Final</span>
+        <span class="info-val" :title="tituloAjuste">R$ {{ formatarValor(valorDevido(pacote)) }}</span>
+      </div>
       <div class="info-row">
         <span class="info-label"><Icone nome="check" /> Valor Pago</span>
         <span class="info-val" :class="{ pendente: !pacote.valor_pago }">
@@ -49,7 +53,7 @@
 </template>
 
 <script setup>
-import { formatarValor } from '../utils/valor.js'
+import { formatarValor, valorDevido, saldoDoPacote } from '../utils/valor.js'
 import { computed } from 'vue'
 import Icone from './Icone.vue'
 import { formatarDataBR as formatarData } from '../utils/data.js'
@@ -74,9 +78,19 @@ const mesPacote = computed(() => {
   return mes ? `${MESES[mes - 1]}/${ano}` : ''
 })
 
-const saldoDevedor = computed(() =>
-  Math.max(0, (Number(props.pacote.valor_cobrado) || 0) - (Number(props.pacote.valor_pago) || 0))
+const saldoDevedor = computed(() => saldoDoPacote(props.pacote))
+
+// Falta não é cobrada e extra é somado: quando isso muda o valor, mostra o final
+const temAjuste = computed(() =>
+  Math.abs(valorDevido(props.pacote) - (Number(props.pacote.valor_cobrado) || 0)) >= 0.01
 )
+const tituloAjuste = computed(() => {
+  const a = props.pacote.ajustes_banhos || {}
+  const partes = []
+  if (a.qtd_faltas) partes.push(`${a.qtd_faltas} falta(s) não cobrada(s): -R$ ${formatarValor(a.faltas)}`)
+  if (a.extras) partes.push(`extras: +R$ ${formatarValor(a.extras)}`)
+  return partes.join(' · ')
+})
 
 const tipoPlanoLabel = computed(() => ({
   semanal: 'Semanal (4×/mês)',

@@ -100,6 +100,60 @@ def _observacao_uso(db: Session, credito: CreditoCliente) -> str:
     return f"Crédito adiantado de {credito.data_pagamento.strftime('%d/%m/%Y')}"
 
 
+def sobra_do_pacote(pacote: Pacote) -> float:
+    """Quanto foi pago além do valor devido (ex.: pago adiantado e o cachorro faltou)."""
+    return round((pacote.valor_pago_total or 0.0) - (pacote.valor_devido or 0.0), 2)
+
+
+def converter_sobra_em_credito(db: Session, pacote: Pacote) -> float:
+    """
+    Banho com falta não é cobrado: se o cliente pagou mais do que o pacote
+    ficou devendo, a diferença sai do pacote (lançamento negativo, para o
+    histórico mostrar o movimento) e vira crédito, descontado no próximo
+    pacote. Só para pacote sem banho pendente. Devolve o valor convertido.
+    """
+    if any(
+        (ag.status_presenca.value if hasattr(ag.status_presenca, "value") else ag.status_presenca) == "pendente"
+        for ag in (pacote.agendamentos or [])
+    ):
+        return 0.0
+    sobra = sobra_do_pacote(pacote)
+    cliente_id = _cliente_id_do_pacote(pacote)
+    if sobra < 0.01 or not cliente_id:
+        return 0.0
+
+    ultimo = max(pacote.pagamentos or [], key=lambda p: (p.data_pagamento, p.id), default=None)
+    tipo = ultimo.tipo_pagamento if ultimo else "pix"
+    tipo = tipo.value if hasattr(tipo, "value") else tipo
+    hoje = date.today()
+    ajustes = pacote.ajustes_banhos
+    motivo = (
+        f"{ajustes['qtd_faltas']} banho(s) com falta não cobrado(s)"
+        if ajustes["qtd_faltas"] else "valor final menor que o pago"
+    )
+    db.add(Pagamento(
+        pacote_id=pacote.id,
+        valor_pago=-sobra,
+        data_pagamento=hoje,
+        tipo_pagamento=tipo,
+        observacao=f"Sobra virou crédito ({motivo})",
+    ))
+    db.commit()
+    db.refresh(pacote)
+
+    registrar_credito(
+        db,
+        cliente_id=cliente_id,
+        valor=sobra,
+        data_pagamento=hoje,
+        tipo_pagamento=tipo,
+        observacao=f"Sobra do pacote de {mes_do_pacote(pacote) or '#' + str(pacote.id)} ({motivo})",
+        origem_pacote_id=pacote.id,
+    )
+    aplicar_em_pacotes_seguintes(db, pacote)
+    return sobra
+
+
 def aplicar_creditos(db: Session, pacote: Pacote) -> float:
     """
     Usa o crédito disponível do cliente para pagar o pacote informado.
@@ -115,7 +169,7 @@ def aplicar_creditos(db: Session, pacote: Pacote) -> float:
         if not cliente_id:
             return 0.0
 
-        restante = round((pacote.valor_cobrado or 0.0) - (pacote.valor_pago_total or 0.0), 2)
+        restante = round((pacote.valor_devido or 0.0) - (pacote.valor_pago_total or 0.0), 2)
         if restante <= 0:
             return 0.0
 

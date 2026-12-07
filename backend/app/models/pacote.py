@@ -160,13 +160,48 @@ class Pacote(Base):
             return 0.0
         return sum(p.valor_pago for p in self.pagamentos)
 
+    @property
+    def ajustes_banhos(self) -> Dict[str, float]:
+        """
+        Regra: banho com falta não é cobrado e extra de banho feito é cobrado.
+        Compara cada dia já resolvido com o valor previsto do dia:
+        - faltas: valor dos pets que não vieram (dia inteiro, se ninguém veio);
+        - extras: valor_extra dos dias concluídos.
+        Dias pendentes ainda contam pelo valor previsto (sem ajuste).
+        """
+        previsto_dia = self.valor_banho_equivalente
+        faltas = 0.0
+        extras = 0.0
+        qtd_faltas = 0
+        for ag in self.agendamentos or []:
+            status = ag.status_presenca.value if hasattr(ag.status_presenca, "value") else ag.status_presenca
+            if status == "pendente":
+                continue
+            nao_feito = round(previsto_dia - ag.valor_banho_dia, 2)
+            if nao_feito > 0:
+                faltas += nao_feito
+                qtd_faltas += 1
+            if status == "concluido":
+                extras += float((ag.extras or {}).get("valor_extra") or 0)
+        return {"faltas": round(faltas, 2), "extras": round(extras, 2), "qtd_faltas": qtd_faltas}
+
+    @property
+    def valor_devido(self) -> float:
+        """
+        Quanto o cliente deve por este pacote: o valor combinado (que pode ter
+        desconto negociado) menos as faltas e mais os extras dos banhos feitos.
+        É a base de saldo, status de pagamento e crédito.
+        """
+        ajustes = self.ajustes_banhos
+        return round(max(0.0, (self.valor_cobrado or 0.0) - ajustes["faltas"] + ajustes["extras"]), 2)
+
     # Propriedade calculada: status de pagamento
     @property
     def status_pagamento(self) -> str:
         """Retorna o status do pagamento do pacote"""
         pago_total = self.valor_pago_total
 
-        if pago_total >= self.valor_cobrado:
+        if pago_total >= self.valor_devido - 0.001:
             return "pago"
 
         # Atrasado: já existe um pacote mais novo (ativo) do mesmo cachorro
@@ -181,7 +216,7 @@ class Pacote(Base):
         if pago_total == 0:
             return "fechado" if self.fechado else "em_aberto"
 
-        return "parcial" # Se pago_total > 0 e < valor_cobrado
+        return "parcial" # Se pago_total > 0 e < valor_devido
     
     @property
     def total_agendamentos(self) -> int:
@@ -264,6 +299,7 @@ class Pacote(Base):
 
             "valor_banho_base": self.valor_banho_base,
             "valor_cobrado": self.valor_cobrado,
+            "valor_devido": self.valor_devido,
             "valor_transporte": self.valor_transporte,
             "valores_cachorros": self.valores_cachorros or {},
             "valor_banho_equivalente": self.valor_banho_equivalente,

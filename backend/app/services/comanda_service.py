@@ -142,6 +142,12 @@ def _montar_linhas_tabela(dados: dict) -> List[tuple]:
             linhas.append(("1", f"{desc} - {data_fmt}", banho["extra_valor"], banho["extra_valor"]))
     if dados["transporte"]:
         linhas.append(("1", "Transporte", dados["transporte"], dados["transporte"]))
+    if dados.get("pendentes_qtd"):
+        qtd = dados["pendentes_qtd"]
+        linhas.append((str(qtd), "Banho(s) a realizar", dados["pendentes_valor"] / qtd, dados["pendentes_valor"]))
+    if dados.get("ajuste"):
+        rotulo = "Desconto do pacote" if dados["ajuste"] < 0 else "Ajuste do pacote"
+        linhas.append(("1", rotulo, dados["ajuste"], dados["ajuste"]))
     return linhas
 
 

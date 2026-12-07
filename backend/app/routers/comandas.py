@@ -27,7 +27,7 @@ def _resumo(item) -> dict:
         "pacote_id": item.pacote_id,
         "pet_nome": item.pacote.pet_nome,
         "cliente_nome": item.pacote.cliente_nome,
-        "total": item.pacote.valor_cobrado,
+        "total": item.pacote.valor_devido,
         "criado_em": item.criado_em,
         "impresso_em": item.impresso_em,
     }

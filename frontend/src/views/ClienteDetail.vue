@@ -311,6 +311,7 @@
 </template>
 
 <script setup>
+import { saldoDoPacote } from '../utils/valor.js'
 import Icone from '../components/Icone.vue'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -410,12 +411,14 @@ const blocos = computed(() => {
     }, 0)
     const total = totalConcluidos + (pacote.valor_transporte || 0)
 
-    // Lado financeiro do bloco: o que já entrou e o que ainda falta. Usa
-    // valor_cobrado/valor_pago (dinheiro), e não o total acima, que soma os
-    // banhos efetivamente realizados — os dois divergem quando o pacote é
-    // pago adiantado ou algum banho não acontece.
-    const valoresPagos = (pacote.pagamentos || []).map(p => p.valor_pago || 0)
-    const saldoRestante = Math.max((pacote.valor_cobrado || 0) - (pacote.valor_pago || 0), 0)
+    // Lado financeiro do bloco: o que já entrou e o que ainda falta. Usa o
+    // valor final do pacote (cobrado − faltas + extras), e não o total acima,
+    // que só soma os banhos já feitos — os dois divergem enquanto ainda há
+    // banho pendente ou quando o pacote tem desconto negociado.
+    // O lançamento negativo de "sobra virou crédito" já aparece na linha
+    // "virou crédito" logo abaixo; aqui ficam só os valores que entraram.
+    const valoresPagos = (pacote.pagamentos || []).map(p => p.valor_pago || 0).filter(v => v > 0)
+    const saldoRestante = saldoDoPacote(pacote)
 
     if (!formPagamento[pacote.id]) {
       formPagamento[pacote.id] = { tipo_pagamento: 'pix', valor_pago: saldoRestante }
@@ -564,7 +567,7 @@ const meses = computed(() => {
 // depois o mais antigo. O que passar do total vai para o último pacote, e o
 // backend transforma a sobra em crédito (descontado no próximo pacote).
 async function pagarEmOrdem(pacotesLista, valor, tipoPagamento) {
-  const saldo = (p) => Math.max((p.valor_cobrado || 0) - (p.valor_pago || 0), 0)
+  const saldo = saldoDoPacote
   const atrasado = (p) => (p.status_pagamento === 'atrasado' ? 0 : 1)
   const pendentes = pacotesLista
     .filter(p => saldo(p) > 0.001)
@@ -615,13 +618,13 @@ const formAdiantado = reactive({ valor: null, tipo_pagamento: 'pix' })
 // num pacote antigo, em vez de realmente adiantando o próximo.
 const totalEmAberto = computed(() =>
   pacotes.value.reduce(
-    (soma, p) => soma + Math.max((p.valor_cobrado || 0) - (p.valor_pago || 0), 0),
+    (soma, p) => soma + saldoDoPacote(p),
     0
   )
 )
 
 const pacotesPendentes = computed(() =>
-  pacotes.value.filter(p => (p.valor_cobrado || 0) - (p.valor_pago || 0) > 0.001)
+  pacotes.value.filter(p => saldoDoPacote(p) > 0.001)
 )
 
 function abrirAdiantado() {

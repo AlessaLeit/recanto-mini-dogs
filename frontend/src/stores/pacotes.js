@@ -4,6 +4,7 @@
 import { defineStore } from "pinia";
 import { ref, computed } from "vue";
 import pacoteApi from "../api/pacotes.js";
+import { valorDevido } from "../utils/valor.js";
 
 export const usePacotesStore = defineStore("pacotes", () => {
   const pacotes = ref([]);
@@ -23,7 +24,7 @@ export const usePacotesStore = defineStore("pacotes", () => {
   // Receita prevista usa apenas pacotes ativos e não multiplica mais, pois valor_cobrado já é o total
   const totalReceitaPrevista = computed(() =>
     pacotesAtivos.value.reduce(
-      (sum, p) => sum + (Number(p.valor_cobrado) || 0),
+      (sum, p) => sum + valorDevido(p),
       0,
     ),
   );
