@@ -11,7 +11,7 @@ from app.models import Agendamento
 from app.schemas import AgendamentoCreate, AgendamentoUpdate, AgendamentoResponse, AgendamentoAvulsoCreate
 from app.services.pacote_service import PacoteService
 from app.models import Pacote, Cachorro, Cliente
-from datetime import date
+from datetime import date, datetime, timezone
 
 router = APIRouter(
     tags=["Agendamentos"],
@@ -180,6 +180,10 @@ def atualizar_agendamento(
     _bloquear_se_pacote_fechado(db_ag)
 
     update_dict = update_data.model_dump(exclude_unset=True)
+
+    avisado = update_dict.pop("avisado", None)
+    if avisado is not None:
+        db_ag.avisado_em = datetime.now(timezone.utc).replace(tzinfo=None) if avisado else None
 
     campos_avulso = {"pet_nome_avulso", "cliente_nome_avulso", "valor_avulso", "data_banho"}
     for campo in campos_avulso:

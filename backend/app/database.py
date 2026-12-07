@@ -119,6 +119,7 @@ def ensure_schema_upgrades() -> None:
             ("cliente_nome_avulso", "VARCHAR(100)"),
             ("valor_avulso", "FLOAT"),
             ("pago_avulso", "BOOLEAN DEFAULT FALSE"),
+            ("avisado_em", "TIMESTAMP"),
         ],
         "cachorros": [("criado_em", "TIMESTAMP DEFAULT CURRENT_TIMESTAMP")],
         "pagamentos": [("observacao", "TEXT")],

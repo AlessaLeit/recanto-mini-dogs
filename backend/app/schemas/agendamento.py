@@ -73,6 +73,8 @@ class AgendamentoUpdate(BaseModel):
     turno: Optional[Literal["manha", "tarde"]] = None
     extras: Optional[Dict[str, Any]] = None
     pago_avulso: Optional[bool] = None
+    # true marca agora como avisado que o cachorro está pronto; false desfaz.
+    avisado: Optional[bool] = None
     # Campos só de banho avulso (sem pacote): permitem corrigir um registro
     # digitado errado sem precisar excluir e lançar de novo.
     pet_nome_avulso: Optional[str] = Field(default=None, min_length=1)
@@ -103,6 +105,7 @@ class AgendamentoResponse(AgendamentoBase):
     cliente_nome_avulso: Optional[str] = None
     valor_avulso: Optional[float] = None
     pago_avulso: bool = False
+    avisado_em: Optional[datetime] = None
     presencas: Dict[str, str] = Field(default_factory=dict)
     valor_banho_dia: float = 0.0
     registrado_em: datetime

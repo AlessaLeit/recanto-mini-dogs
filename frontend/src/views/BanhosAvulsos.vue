@@ -60,6 +60,11 @@
           <option value="a_pagar">A pagar</option>
           <option value="pagos">Pagos</option>
         </select>
+        <select v-model="filtroAviso" aria-label="Filtrar por aviso de pronto">
+          <option value="todos">Avisados e não avisados</option>
+          <option value="nao">Não avisados</option>
+          <option value="sim">Avisados</option>
+        </select>
       </div>
 
       <div class="resumo" v-if="avulsos.length && filtrados.length">
@@ -72,7 +77,8 @@
       <div v-if="loading" class="empty-state">Carregando...</div>
       <div v-else-if="avulsos.length === 0" class="empty-state">Nenhum banho avulso registrado ainda.</div>
       <div v-else-if="filtrados.length === 0" class="empty-state">Nenhum banho avulso encontrado com esses filtros.</div>
-      <table v-else class="avulsos-table">
+      <div v-else class="tabela-wrap">
+      <table class="avulsos-table">
         <thead>
           <tr>
             <th>Cachorro / Cliente</th>
@@ -81,6 +87,7 @@
             <th>Valor</th>
             <th>Observação</th>
             <th>Status</th>
+            <th>Avisado</th>
             <th>Pagamento</th>
             <th>Ações</th>
           </tr>
@@ -115,6 +122,19 @@
             <td>
               <button
                 type="button"
+                class="aviso-pill"
+                :class="{ avisado: ag.avisado_em }"
+                :title="ag.avisado_em ? 'Clique para desfazer o aviso' : 'Clique quando avisar o dono que o cachorro está pronto'"
+                @click="mudarAviso(ag, !ag.avisado_em)"
+              >
+                <Icone :nome="ag.avisado_em ? 'check' : 'mensagem'" />
+                <span v-if="ag.avisado_em">Avisado <small>{{ formatarAviso(ag.avisado_em) }}</small></span>
+                <span v-else>Não avisado</span>
+              </button>
+            </td>
+            <td>
+              <button
+                type="button"
                 class="pagamento-pill"
                 :class="ag.pago_avulso ? 'pago' : 'a-pagar'"
                 :title="ag.pago_avulso ? 'Clique para marcar como a pagar' : 'Clique para marcar como pago'"
@@ -131,6 +151,7 @@
           </tr>
         </tbody>
       </table>
+      </div>
     </div>
 
     <!-- Modal Editar -->
@@ -214,6 +235,7 @@ const salvandoEdicao = ref(false)
 const busca = ref('')
 const filtroMes = ref('')
 const filtroPagamento = ref('todos')
+const filtroAviso = ref('todos')
 const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho',
   'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro']
 const normalizar = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
@@ -233,6 +255,8 @@ const filtrados = computed(() => {
     if (filtroMes.value && !String(a.data_banho || '').startsWith(filtroMes.value)) return false
     if (filtroPagamento.value === 'pagos' && !a.pago_avulso) return false
     if (filtroPagamento.value === 'a_pagar' && a.pago_avulso) return false
+    if (filtroAviso.value === 'sim' && !a.avisado_em) return false
+    if (filtroAviso.value === 'nao' && a.avisado_em) return false
     return true
   })
 })
@@ -350,6 +374,24 @@ async function salvarEdicao() {
   }
 }
 
+async function mudarAviso(ag, avisado) {
+  try {
+    await agendamentosStore.atualizarAvulso(ag.id, { avisado })
+  } catch (err) {
+    alert('Erro ao atualizar aviso: ' + mensagemErro(err))
+  }
+}
+
+// O backend grava em UTC sem fuso: força UTC e mostra no horário local.
+// Hoje mostra só a hora; outro dia mostra dia/mês e hora.
+function formatarAviso(iso) {
+  const temFuso = /Z$|[+-]\d{2}:\d{2}$/.test(iso)
+  const d = new Date(temFuso ? iso : `${iso}Z`)
+  const hora = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+  if (d.toDateString() === new Date().toDateString()) return `às ${hora}`
+  return `${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} ${hora}`
+}
+
 function confirmarRemover(ag) {
   removendo.value = ag
 }
@@ -423,21 +465,24 @@ onMounted(carregar)
 .empty-state { text-align: center; padding: 2rem; color: var(--text-muted); font-style: italic; }
 
 /* TABELA */
+.tabela-wrap { overflow-x: auto; }
 .avulsos-table { width: 100%; border-collapse: collapse; }
 .avulsos-table th {
-  padding: 0.85rem 0.9rem; text-align: left; background: var(--creme);
+  padding: 0.85rem 0.7rem; text-align: left; background: var(--creme);
   font-weight: 800; color: var(--text-muted); font-size: 0.78rem;
   text-transform: uppercase; letter-spacing: 0.5px;
   border-bottom: 2px solid var(--creme-escuro);
 }
+.avulsos-table th { white-space: nowrap; }
 .avulsos-table td {
-  padding: 0.85rem 0.9rem; border-bottom: 1px solid var(--creme-escuro);
+  white-space: nowrap;
+  padding: 0.85rem 0.7rem; border-bottom: 1px solid var(--creme-escuro);
   font-size: 0.9rem; color: var(--text); vertical-align: middle;
 }
 .avulsos-table tbody tr:last-child td { border-bottom: none; }
 .avulsos-table tbody tr:hover td { background: var(--creme); }
 .sub { color: var(--text-muted); font-size: 0.82rem; margin-top: 2px; }
-.col-obs { color: var(--text-muted); max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.col-obs { color: var(--text-muted); max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .status-select-wrap { position: relative; display: inline-block; }
 .status-select-wrap.pendente  { color: #6b4c00; }
@@ -461,6 +506,15 @@ onMounted(carregar)
 .pagamento-pill.pago    { background: var(--verde-bg); color: var(--verde); border-color: var(--verde); }
 .pagamento-pill.a-pagar { background: #fff4e5; color: #8b5e00; border-color: #f0c98a; }
 .pagamento-pill:hover   { filter: brightness(0.96); }
+.aviso-pill {
+  display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap;
+  padding: 0.35rem 0.75rem; border-radius: 999px; border: 2px solid #c9d6ea;
+  background: #eef3fa; color: #2f4f7f;
+  font-size: 0.82rem; font-weight: 800; cursor: pointer; transition: all 0.15s;
+}
+.aviso-pill.avisado { background: var(--verde-bg); color: var(--verde); border-color: var(--verde); }
+.aviso-pill small { font-weight: 700; opacity: 0.85; }
+.aviso-pill:hover { filter: brightness(0.96); }
 .valor-zero { color: #b94040; font-weight: 700; }
 
 /* FILTROS E RESUMO */

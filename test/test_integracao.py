@@ -773,3 +773,19 @@ def test_agendamento_de_pacote_nao_aceita_campos_de_avulso():
     ag = client.get(f"/api/v1/pacotes/{p['id']}/agendamentos").json()[0]
     r = client.put(f"/api/v1/agendamentos/{ag['id']}", json={"valor_avulso": 10})
     assert r.status_code == 400
+
+
+def test_banho_avulso_marca_e_desmarca_aviso_de_pronto():
+    av = client.post("/api/v1/agendamentos/avulso", json={
+        "pet_nome_avulso": "Nina", "cliente_nome_avulso": "Paula",
+        "data_banho": "2026-12-04", "valor_avulso": 50}).json()
+    assert av["avisado_em"] is None
+
+    r = client.put(f"/api/v1/agendamentos/{av['id']}", json={"avisado": True})
+    assert r.status_code == 200, r.text
+    assert r.json()["avisado_em"] is not None
+    lista = client.get("/api/v1/agendamentos/avulsos").json()
+    assert next(a for a in lista if a["id"] == av["id"])["avisado_em"] is not None
+
+    r = client.put(f"/api/v1/agendamentos/{av['id']}", json={"avisado": False})
+    assert r.json()["avisado_em"] is None

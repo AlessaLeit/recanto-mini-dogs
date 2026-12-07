@@ -42,6 +42,9 @@ class Agendamento(Base):
     # a tabela Pagamento separada).
     pago_avulso: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
 
+    # Quando o dono foi avisado de que o cachorro está pronto (UTC). Nulo = ainda não avisado.
+    avisado_em: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+
     # Data planejada do agendamento
     data_banho: Mapped[date] = mapped_column(Date, nullable=False)
     
@@ -166,6 +169,7 @@ class Agendamento(Base):
             "cliente_nome_avulso": self.cliente_nome_avulso,
             "valor_avulso": self.valor_avulso,
             "pago_avulso": self.pago_avulso,
+            "avisado_em": self.avisado_em.isoformat() if self.avisado_em else None,
             "registrado_em": self.registrado_em.isoformat() if self.registrado_em else None,
             "atualizado_em": self.atualizado_em.isoformat() if self.atualizado_em else None
         }
