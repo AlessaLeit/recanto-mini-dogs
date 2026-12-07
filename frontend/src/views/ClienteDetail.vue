@@ -62,6 +62,30 @@
       </div>
     </div>
 
+    <!-- Busca e filtro por situação de pagamento -->
+    <div v-if="blocos.length" class="filtros-barra">
+      <div class="search-box">
+        <span class="search-icon"><Icone nome="busca" /></span>
+        <input
+          v-model="busca"
+          type="text"
+          class="search-input"
+          placeholder="Buscar por cachorro, mês, ano ou data..."
+          aria-label="Buscar pacotes por cachorro, mês, ano ou data"
+        />
+        <button v-if="busca" @click="busca = ''" class="search-clear" title="Limpar busca" aria-label="Limpar busca"><Icone nome="fechar" /></button>
+      </div>
+      <div class="filtro-status" role="group" aria-label="Filtrar por situação do pagamento">
+        <button
+          v-for="f in opcoesFiltro"
+          :key="f.valor"
+          :class="['filtro-btn', { ativo: filtroStatus === f.valor }]"
+          :aria-pressed="filtroStatus === f.valor"
+          @click="filtroStatus = f.valor"
+        >{{ f.rotulo }} <span class="filtro-qtd">{{ f.qtd }}</span></button>
+      </div>
+    </div>
+
     <!-- Mais de um cachorro: escolhe ver por mês (todos juntos) ou por cachorro -->
     <div v-if="variosPets && blocos.length" class="visao-seletor" role="tablist" aria-label="Forma de visualizar os pacotes">
       <button
@@ -80,6 +104,10 @@
 
     <div v-if="loading" class="empty-state">Carregando...</div>
     <div v-else-if="blocos.length === 0" class="empty-state">Nenhum pacote encontrado para este cliente.</div>
+    <div v-else-if="blocosFiltrados.length === 0" class="empty-state">
+      Nenhum pacote encontrado com esses filtros.
+      <button class="limpar-filtros" @click="limparFiltros">Limpar filtros</button>
+    </div>
 
     <!-- ── Visão por mês: todos os cachorros do cliente juntos ── -->
     <div v-else-if="variosPets && visao === 'mes'" class="blocos visao-mes">
@@ -415,10 +443,53 @@ const variosPets = computed(() => {
 })
 
 // Pacotes agrupados por cachorro (pacote com vários cachorros forma o próprio grupo).
+// ── Busca e filtro (Em aberto / Quitado) ──
+const busca = ref('')
+const filtroStatus = ref('todos')
+const normalizar = (t) => (t || '').toString().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
+const quitado = (b) => b.saldoRestante <= 0.001
+
+// Texto pesquisável do pacote: cachorro(s), mês/ano, datas dos banhos, plano e status.
+function textoBusca(b) {
+  return normalizar([
+    b.pacote.pet_nome,
+    b.mesLabel, b.anoLabel, `${b.mesLabel}/${b.anoLabel}`,
+    tipoPlanoLabel(b.pacote.tipo_plano), formatarDiaSemana(b.pacote.dia_da_semana),
+    statusLabel(b.pacote.status_pagamento),
+    ...b.agendamentos.map(ag => formatarData(ag.data_banho)),
+  ].join(' '))
+}
+
+const blocosBuscados = computed(() => {
+  const termos = normalizar(busca.value).split(/\s+/).filter(Boolean)
+  if (!termos.length) return blocos.value
+  return blocos.value.filter(b => {
+    const texto = textoBusca(b)
+    return termos.every(t => texto.includes(t))
+  })
+})
+
+const opcoesFiltro = computed(() => [
+  { valor: 'todos', rotulo: 'Todos', qtd: blocosBuscados.value.length },
+  { valor: 'aberto', rotulo: 'Em aberto', qtd: blocosBuscados.value.filter(b => !quitado(b)).length },
+  { valor: 'quitado', rotulo: 'Quitados', qtd: blocosBuscados.value.filter(quitado).length },
+])
+
+const blocosFiltrados = computed(() => {
+  if (filtroStatus.value === 'aberto') return blocosBuscados.value.filter(b => !quitado(b))
+  if (filtroStatus.value === 'quitado') return blocosBuscados.value.filter(quitado)
+  return blocosBuscados.value
+})
+
+function limparFiltros() {
+  busca.value = ''
+  filtroStatus.value = 'todos'
+}
+
 const grupos = computed(() => {
-  if (!variosPets.value) return [{ nome: '', blocos: blocos.value }]
+  if (!variosPets.value) return [{ nome: '', blocos: blocosFiltrados.value }]
   const mapa = new Map()
-  for (const b of blocos.value) {
+  for (const b of blocosFiltrados.value) {
     const nome = b.pacote.pet_nome || 'Sem pet'
     if (!mapa.has(nome)) mapa.set(nome, [])
     mapa.get(nome).push(b)
@@ -432,7 +503,7 @@ const grupos = computed(() => {
 const formMes = reactive({})
 const meses = computed(() => {
   const mapa = new Map()
-  for (const b of blocos.value) {
+  for (const b of blocosFiltrados.value) {
     const ref = b.dataRef
     const chave = `${ref.getFullYear()}-${String(ref.getMonth() + 1).padStart(2, '0')}`
     if (!mapa.has(chave)) mapa.set(chave, { chave, mesLabel: b.mesLabel, anoLabel: b.anoLabel, blocos: [] })
@@ -666,6 +737,43 @@ onMounted(carregarTudo)
 /* BLOCOS */
 .blocos { display: flex; flex-direction: column; gap: 1.2rem; }
 
+.filtros-barra {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem;
+  margin-bottom: 0.9rem;
+}
+.search-box { position: relative; display: flex; align-items: center; flex: 1 1 280px; }
+.search-icon { position: absolute; left: 0.75rem; opacity: 0.6; pointer-events: none; display: flex; }
+.search-input {
+  width: 100%; box-sizing: border-box;
+  padding: 0.6rem 2rem 0.6rem 2.2rem;
+  border: 2px solid var(--creme-escuro); border-radius: 8px;
+  background: var(--white, #fff); color: var(--text); font-size: 0.9rem;
+}
+.search-input:focus { border-color: var(--dourado); outline: none; }
+.search-clear {
+  position: absolute; right: 0.6rem; border: none; background: none; cursor: pointer;
+  color: var(--text-muted); padding: 0.2rem; display: flex;
+}
+.search-clear:hover { color: var(--marrom); }
+.filtro-status { display: inline-flex; gap: 0.35rem; flex-wrap: wrap; }
+.filtro-btn {
+  border: 2px solid var(--creme-escuro); background: var(--white, #fff); cursor: pointer;
+  padding: 0.45rem 0.8rem; border-radius: 999px;
+  font-weight: 700; font-size: 0.85rem; color: var(--text-muted);
+  display: inline-flex; align-items: center; gap: 0.35rem;
+}
+.filtro-btn.ativo { border-color: var(--marrom); background: var(--marrom); color: var(--dourado); }
+.filtro-btn:focus-visible { outline: 2px solid var(--dourado); outline-offset: 1px; }
+.filtro-qtd {
+  font-size: 0.72rem; min-width: 1.2rem; padding: 0 0.3rem; border-radius: 999px;
+  background: var(--creme-escuro); color: var(--marrom); text-align: center;
+}
+.filtro-btn.ativo .filtro-qtd { background: var(--dourado); color: var(--marrom); }
+.limpar-filtros {
+  display: block; margin: 0.8rem auto 0; border: none; background: none; cursor: pointer;
+  color: var(--marrom-claro); font-weight: 700; text-decoration: underline; font-style: normal;
+}
+
 .visao-seletor {
   display: inline-flex; gap: 0.3rem; padding: 0.3rem;
   background: var(--creme-escuro); border-radius: 10px; margin-bottom: 1.2rem;
@@ -852,5 +960,7 @@ onMounted(carregarTudo)
   .visao-mes .data-pet { flex-basis: 70px; }
   .visao-btn { padding: 0.45rem 0.7rem; font-size: 0.85rem; white-space: nowrap; }
   .visao-extra { display: none; }
+  .filtro-status { flex-wrap: nowrap; gap: 0.3rem; }
+  .filtro-btn { padding: 0.4rem 0.6rem; font-size: 0.8rem; gap: 0.25rem; }
 }
 </style>
