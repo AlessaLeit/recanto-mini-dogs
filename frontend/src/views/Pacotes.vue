@@ -173,8 +173,13 @@
           </div>
           <div class="form-group">
             <label for="novo-valor-transporte">Transporte Total (R$)</label>
-            <input id="novo-valor-transporte" v-model.number="novoPacote.valor_transporte" type="number" step="0.01" @input="calcularSugeridoNovo" />
+            <input id="novo-valor-transporte" v-model.number="novoPacote.valor_transporte" type="number" step="0.01" @input="aoMudarTransporte" />
           </div>
+          <label class="opcao-busca" :class="{ ligada: novoPacote.busca }">
+            <input type="checkbox" v-model="novoPacote.busca" @change="buscaTocada = true" />
+            <Icone nome="carro" />
+            Precisa buscar o cachorro
+          </label>
           <div class="form-group">
             <label for="novo-valor-cobrado">Valor Total Cobrado (R$)</label>
             <input id="novo-valor-cobrado" v-model.number="novoPacote.valor_cobrado" type="number" step="0.01" required style="font-weight: 800; background: var(--dourado-bg);" />
@@ -236,8 +241,16 @@ const novoPacote = ref({
   turno: 'manha',
   valor_banho_base: 0,
   valor_transporte: 0,
+  busca: false,
   valor_cobrado: 0
 })
+
+// Com transporte, a busca já vem marcada (a menos que tenha sido mexida à mão)
+const buscaTocada = ref(false)
+function aoMudarTransporte() {
+  if (!buscaTocada.value) novoPacote.value.busca = (novoPacote.value.valor_transporte || 0) > 0
+  calcularSugeridoNovo()
+}
 
 // Valor do banho por cachorro adicional (opcional). Se não informado para um
 // cachorro adicional, assume-se o mesmo valor do cachorro principal (dobra o valor).
@@ -437,7 +450,8 @@ async function criarPacote() {
     await pacotesStore.criarPacote({ ...novoPacote.value, valores_adicionais: valoresAdicionaisValidos })
     showNovoPacote.value = false
     // Resetar formulário
-    novoPacote.value = { cachorro_id: null, cachorros_adicionais_ids: [], tipo_plano: 'semanal', dia_da_semana: 'terca', turno: 'manha', valor_banho_base: 0, valor_transporte: 0, valor_cobrado: 0 }
+    novoPacote.value = { cachorro_id: null, cachorros_adicionais_ids: [], tipo_plano: 'semanal', dia_da_semana: 'terca', turno: 'manha', valor_banho_base: 0, valor_transporte: 0, busca: false, valor_cobrado: 0 }
+    buscaTocada.value = false
     limparValoresAdicionais()
     buscaCachorroNovo.value = ''
   } catch (err) { alert('Erro ao criar pacote: ' + (err.response?.data?.detail || err.message || err)) }
@@ -577,6 +591,18 @@ onMounted(async () => {
 .modal-title { font-size: 1.1rem; font-weight: 800; color: var(--marrom); margin-bottom: 1.2rem; }
 
 .form-group { margin-bottom: 1rem; }
+.opcao-busca {
+  display: flex; align-items: center; gap: 8px;
+  margin: -0.2rem 0 1rem;
+  padding: 0.6rem 0.8rem;
+  border: 1.5px solid var(--creme-escuro);
+  border-radius: 8px;
+  font-weight: 700; font-size: 0.9rem; color: var(--marrom);
+  cursor: pointer;
+}
+.opcao-busca.ligada { background: var(--dourado-bg); border-color: var(--dourado); }
+.opcao-busca input { width: 18px; height: 18px; accent-color: var(--marrom); }
+.opcao-busca .icone { width: 1.3em; height: 1.3em; }
 .form-group label { display: block; margin-bottom: 0.3rem; font-weight: 700; font-size: 0.9rem; color: var(--marrom); }
 .form-group input,
 .form-group select {

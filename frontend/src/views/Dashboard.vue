@@ -91,6 +91,9 @@
                   <div>
                     <h4 class="ag-pet">
                       {{ entry.ag.pet_nome }}
+                      <span v-if="entry.ag.busca" class="tag-busca" title="Precisa buscar">
+                        <Icone nome="carro" />
+                      </span>
                       <span v-if="temTosa(entry.ag.extras?.info)" class="tag-tosa" title="Tem tosa">
                         <Icone nome="tesoura" /> Tosa
                       </span>
@@ -813,6 +816,13 @@ onMounted(async () => {
 .ag-card.faltou    { border-left-color: #b94040; background: #fdf0f0; }
 .ag-header { display: flex; justify-content: space-between; align-items: flex-start; }
 .ag-pet { font-size: 1rem; font-weight: 800; color: var(--marrom); margin: 0; }
+.tag-busca {
+  display: inline-flex; align-items: center; justify-content: center;
+  margin-left: 6px; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--marrom); color: var(--dourado-claro);
+  vertical-align: middle;
+}
+.tag-busca .icone { width: 14px; height: 14px; vertical-align: 0; }
 .tag-tosa {
   display: inline-flex; align-items: center; gap: 3px;
   margin-left: 6px; padding: 1px 7px;

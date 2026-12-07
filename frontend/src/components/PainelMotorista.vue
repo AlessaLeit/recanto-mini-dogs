@@ -10,6 +10,16 @@
         <button class="btn-hoje" :class="{ ativo: ehHoje }" @click="irParaHoje">Hoje</button>
         <button class="btn-nav" @click="mudarDia(1)" aria-label="Próximo dia">›</button>
       </div>
+      <button
+        class="btn-filtro-busca"
+        :class="{ ativo: soBusca }"
+        :aria-pressed="soBusca"
+        @click="alternarSoBusca"
+        title="Mostrar só os cachorros que precisam ser buscados"
+      >
+        <Icone nome="carro" /> Só busca
+        <span class="filtro-qtd">{{ qtdBusca }}</span>
+      </button>
       <button class="btn-fechar" @click="fechar" aria-label="Fechar tela cheia">
         <Icone nome="fechar" /> Sair
       </button>
@@ -27,11 +37,14 @@
           </span>
         </h2>
 
-        <div v-if="!col.grupos.length" class="coluna-vazia">Nenhum banho</div>
+        <div v-if="!col.grupos.length" class="coluna-vazia">{{ soBusca ? 'Nenhuma busca' : 'Nenhum banho' }}</div>
 
         <ul v-else class="lista">
           <li v-for="g in col.grupos" :key="g.chave" class="cliente" :class="{ resolvido: !g.pendente }">
-            <div class="cliente-nome">{{ g.cliente }}</div>
+            <div class="cliente-nome">
+              <span v-if="g.busca" class="cliente-busca" title="Precisa buscar"><Icone nome="carro" /></span>
+              {{ g.cliente }}
+            </div>
             <div class="pets">
               <button
                 v-for="pet in g.pets"
@@ -158,20 +171,39 @@ function petsDoBanho(ag) {
 function agrupar(lista) {
   const grupos = new Map()
   for (const ag of lista) {
-    const chave = String(ag.cliente_nome || '').trim().toLowerCase() || `ag-${ag.id}`
+    // Mesmo cliente, mas um cachorro com busca e outro sem: cartões separados,
+    // para o carrinho não aparecer em quem não precisa ser buscado.
+    const nome = String(ag.cliente_nome || '').trim().toLowerCase() || `ag-${ag.id}`
+    const chave = `${nome}|${ag.busca ? 'busca' : 'leva'}`
     if (!grupos.has(chave)) grupos.set(chave, { chave, cliente: ag.cliente_nome, pets: [] })
     grupos.get(chave).pets.push(...petsDoBanho(ag))
   }
   const resultado = [...grupos.values()].map(g => ({
-    ...g, pendente: g.pets.some(p => p.status === 'pendente'),
+    ...g,
+    pendente: g.pets.some(p => p.status === 'pendente'),
+    busca: g.pets.some(p => p.ag.busca),
   }))
   // Quem ainda falta buscar fica no topo
   return resultado.sort((a, b) => Number(b.pendente) - Number(a.pendente))
 }
 
+// Filtro "Só busca": mostra só os banhos em que é preciso buscar o cachorro.
+// Fica lembrado neste aparelho.
+const CHAVE_FILTRO = 'painelMotorista.soBusca'
+function lerFiltro() {
+  try { return localStorage.getItem(CHAVE_FILTRO) === '1' } catch { return false }
+}
+const soBusca = ref(lerFiltro())
+function alternarSoBusca() {
+  soBusca.value = !soBusca.value
+  try { localStorage.setItem(CHAVE_FILTRO, soBusca.value ? '1' : '0') } catch { /* sem armazenamento */ }
+}
+const qtdBusca = computed(() => banhos.value.filter(b => b.busca).length)
+const visiveis = computed(() => (soBusca.value ? banhos.value.filter(b => b.busca) : banhos.value))
+
 const colunas = computed(() => [
-  ['manha', 'Manhã', banhos.value.filter(b => b.turno !== 'tarde')],
-  ['tarde', 'Tarde', banhos.value.filter(b => b.turno === 'tarde')],
+  ['manha', 'Manhã', visiveis.value.filter(b => b.turno !== 'tarde')],
+  ['tarde', 'Tarde', visiveis.value.filter(b => b.turno === 'tarde')],
 ].map(([turno, rotulo, lista]) => {
   const grupos = agrupar(lista)
   const pets = grupos.flatMap(g => g.pets)
@@ -396,6 +428,70 @@ onBeforeUnmount(() => {
 .btn-hoje:hover,
 .btn-fechar:hover {
   border-color: var(--dourado);
+}
+
+.btn-filtro-busca {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 16px;
+  border-radius: 10px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  background: transparent;
+  color: var(--white);
+  font-size: 1.05rem;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  margin-left: auto;
+}
+.btn-filtro-busca .icone {
+  width: 1.4em;
+  height: 1.4em;
+}
+.btn-filtro-busca:hover {
+  border-color: var(--dourado);
+}
+.btn-filtro-busca.ativo {
+  background: var(--dourado);
+  border-color: var(--dourado);
+  color: var(--marrom);
+}
+.filtro-qtd {
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.9rem;
+}
+.btn-filtro-busca.ativo .filtro-qtd {
+  background: var(--marrom);
+  color: var(--dourado-claro);
+}
+.cliente-busca {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--marrom);
+  color: var(--dourado-claro);
+  margin-right: 4px;
+  vertical-align: middle;
+}
+.cliente-busca .icone {
+  width: 17px;
+  height: 17px;
+  vertical-align: 0;
+}
+.cliente.resolvido .cliente-busca {
+  opacity: 0.6;
 }
 
 .painel-aviso {
@@ -736,6 +832,17 @@ onBeforeUnmount(() => {
   }
   .btn-nav {
     width: 42px;
+  }
+  .btn-fechar {
+    margin-left: auto;
+  }
+  /* No celular o filtro ganha uma linha inteira, fácil de tocar */
+  .btn-filtro-busca {
+    order: 3;
+    flex: 1 1 100%;
+    justify-content: center;
+    height: 46px;
+    margin-left: 0;
   }
   .painel-colunas {
     grid-template-columns: 1fr;

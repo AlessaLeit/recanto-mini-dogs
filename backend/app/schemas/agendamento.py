@@ -56,6 +56,7 @@ class AgendamentoAvulsoCreate(BaseModel):
     observacao: Optional[str] = Field(default=None, description="Ex: Tosa higiênica (deixe em branco se for só banho)")
     pago_avulso: bool = Field(default=False, description="Se o banho avulso já foi pago")
     forma_pagamento_avulso: Optional[FormaPagamento] = Field(default=None, description="Forma de pagamento, se já pago")
+    busca_avulso: bool = Field(default=False, description="Se é preciso buscar o cachorro")
 
     model_config = ConfigDict(
         json_schema_extra={
@@ -81,6 +82,7 @@ class AgendamentoUpdate(BaseModel):
     # pago sem informar o dia, vale hoje; ao desmarcar, os dois são apagados.
     forma_pagamento_avulso: Optional[FormaPagamento] = None
     pago_avulso_em: Optional[date] = None
+    busca_avulso: Optional[bool] = None
     # true marca agora como avisado que o cachorro está pronto; false desfaz.
     avisado: Optional[bool] = None
     # Campos só de banho avulso (sem pacote): permitem corrigir um registro
@@ -115,6 +117,7 @@ class AgendamentoResponse(AgendamentoBase):
     pago_avulso: bool = False
     pago_avulso_em: Optional[date] = None
     forma_pagamento_avulso: Optional[str] = None
+    busca_avulso: bool = False
     avisado_em: Optional[datetime] = None
     presencas: Dict[str, str] = Field(default_factory=dict)
     valor_banho_dia: float = 0.0

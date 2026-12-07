@@ -72,6 +72,7 @@ def criar_banho_avulso(dados: AgendamentoAvulsoCreate, db: Session = Depends(get
         pago_avulso=dados.pago_avulso,
         pago_avulso_em=date.today() if dados.pago_avulso else None,
         forma_pagamento_avulso=dados.forma_pagamento_avulso if dados.pago_avulso else None,
+        busca_avulso=dados.busca_avulso,
         extras={"info": dados.observacao or "", "valor_extra": 0}
     )
     db.add(db_ag)
@@ -147,6 +148,8 @@ def listar_agendamentos_data(
             "presencas": ag.presencas,
             "cachorros": cachorros_pacote,
             "turno": ag.turno,
+            # Precisa buscar: nos banhos de pacote vale o do pacote
+            "busca": bool(ag.busca_avulso) if avulso else bool(ag.pacote and ag.pacote.busca),
             "extras": ag.extras,
             "valor_avulso": ag.valor_avulso,
             "registrado_em": ag.registrado_em,
@@ -188,7 +191,7 @@ def atualizar_agendamento(
         db_ag.avisado_em = datetime.now(timezone.utc).replace(tzinfo=None) if avisado else None
 
     campos_avulso = {"pet_nome_avulso", "cliente_nome_avulso", "valor_avulso", "data_banho",
-                     "forma_pagamento_avulso", "pago_avulso_em"}
+                     "forma_pagamento_avulso", "pago_avulso_em", "busca_avulso"}
     for campo in campos_avulso:
         if campo in update_dict and update_dict[campo] is None:
             update_dict.pop(campo)  # null não apaga um campo obrigatório

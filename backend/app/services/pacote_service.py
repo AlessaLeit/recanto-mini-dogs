@@ -333,6 +333,7 @@ class PacoteService:
             valor_banho_base=pacote_fechado.valor_banho_base,
             valor_cobrado=valor_cobrado,
             valor_transporte=pacote_fechado.valor_transporte or 0.0,
+            busca=bool(pacote_fechado.busca),
             valores_cachorros=valores_cachorros or None,
             fechado=False,
             ativo=True,

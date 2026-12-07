@@ -71,6 +71,9 @@ class Pacote(Base):
     # Valor de transporte para o pacote
     valor_transporte: Mapped[float] = mapped_column(Float, default=0.0, server_default="0.0", nullable=False)
 
+    # Precisa buscar o cachorro (leva e traz). Usado no filtro do painel do motorista.
+    busca: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
+
     # Valor do banho por cachorro adicional (pacotes multi-cachorro), chave = id
     # do cachorro (string) e valor = preço do banho dele. Cachorros sem entrada
     # aqui usam valor_banho_base como padrão. O cachorro principal sempre usa
@@ -301,6 +304,7 @@ class Pacote(Base):
             "valor_cobrado": self.valor_cobrado,
             "valor_devido": self.valor_devido,
             "valor_transporte": self.valor_transporte,
+            "busca": bool(self.busca),
             "valores_cachorros": self.valores_cachorros or {},
             "valor_banho_equivalente": self.valor_banho_equivalente,
             "valor_banho_por_cachorro": self.valor_banho_por_cachorro,

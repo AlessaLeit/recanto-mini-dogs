@@ -1115,3 +1115,69 @@ def test_forma_de_pagamento_avulso_nao_vale_para_banho_de_pacote():
     ag = client.get(f"/api/v1/pacotes/{p['id']}/agendamentos").json()[0]
     r = client.put(f"/api/v1/agendamentos/{ag['id']}", json={"forma_pagamento_avulso": "pix"})
     assert r.status_code == 400
+
+
+# --- Busca (precisa buscar o cachorro) ---
+
+def test_busca_do_pacote_aparece_na_agenda_e_passa_para_o_proximo_pacote():
+    c, d, p1 = _cliente_pet_pacote()
+    assert p1["busca"] is False
+
+    r = client.put(f"/api/v1/pacotes/{p1['id']}", json={"busca": True})
+    assert r.status_code == 200 and r.json()["busca"] is True
+
+    ag = client.get(f"/api/v1/pacotes/{p1['id']}/agendamentos").json()[0]
+    itens = client.get(f"/api/v1/agendamentos/dashboard/{ag['data_banho']}").json()
+    assert next(i for i in itens if i["pacote_id"] == p1["id"])["busca"] is True
+
+    # o pacote seguinte nasce com a mesma busca
+    _concluir_banhos(p1["id"])
+    assert _proximo_pacote(d["id"], p1["id"])["busca"] is True
+
+
+def test_pacote_criado_com_busca():
+    c = client.post("/api/v1/clientes/", json={"nome": "Cli Busca"}).json()
+    d = client.post("/api/v1/cachorros/", json={"cliente_id": c["id"], "nome": "Zeca", "porte": "medio"}).json()
+    p = client.post("/api/v1/pacotes/", json={
+        "cachorro_id": d["id"], "tipo_plano": "quinzenal", "dia_da_semana": "terca",
+        "valor_banho_base": 50, "valor_cobrado": 110, "valor_transporte": 10, "busca": True}).json()
+    assert p["busca"] is True
+
+
+def test_busca_do_banho_avulso():
+    r = client.post("/api/v1/agendamentos/avulso", json={
+        "pet_nome_avulso": "Duda", "cliente_nome_avulso": "Rita", "data_banho": "2026-12-10",
+        "valor_avulso": 60, "busca_avulso": True})
+    assert r.status_code == 201 and r.json()["busca_avulso"] is True
+    ag_id = r.json()["id"]
+
+    itens = client.get("/api/v1/agendamentos/dashboard/2026-12-10").json()
+    assert next(i for i in itens if i["id"] == ag_id)["busca"] is True
+
+    r = client.put(f"/api/v1/agendamentos/{ag_id}", json={"busca_avulso": False})
+    assert r.status_code == 200 and r.json()["busca_avulso"] is False
+
+
+def test_busca_avulso_nao_vale_para_banho_de_pacote():
+    c, d, p = _cliente_pet_pacote()
+    ag = client.get(f"/api/v1/pacotes/{p['id']}/agendamentos").json()[0]
+    r = client.put(f"/api/v1/agendamentos/{ag['id']}", json={"busca_avulso": True})
+    assert r.status_code == 400
+
+
+def test_migracao_liga_busca_nos_pacotes_que_ja_tem_transporte(tmp_path, monkeypatch):
+    """Ao criar a coluna, pacotes antigos com transporte ficam com busca; os outros não."""
+    from sqlalchemy import text as sql
+    import app.database as banco
+
+    eng = create_engine(f"sqlite:///{tmp_path / 'antigo.db'}")
+    with eng.begin() as conn:
+        conn.execute(sql("CREATE TABLE pacotes (id INTEGER PRIMARY KEY, valor_transporte FLOAT)"))
+        conn.execute(sql("INSERT INTO pacotes (id, valor_transporte) VALUES (1, 10), (2, 0)"))
+    monkeypatch.setattr(banco, "engine", eng)
+    banco.ensure_schema_upgrades()
+    banco.ensure_schema_upgrades()  # rodar de novo não muda nada
+
+    with eng.connect() as conn:
+        linhas = dict(conn.execute(sql("SELECT id, busca FROM pacotes ORDER BY id")).fetchall())
+    assert bool(linhas[1]) is True and bool(linhas[2]) is False

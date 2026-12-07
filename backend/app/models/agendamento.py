@@ -47,6 +47,8 @@ class Agendamento(Base):
     # pix, dinheiro, cartao_debito, cartao_credito ou outro. Nulo em registros
     # antigos (aparece como "não informada" no caixa).
     forma_pagamento_avulso: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    # Banho avulso em que é preciso buscar o cachorro (nos de pacote vale o do pacote)
+    busca_avulso: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
 
     # Quando o dono foi avisado de que o cachorro está pronto (UTC). Nulo = ainda não avisado.
     avisado_em: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
@@ -178,6 +180,7 @@ class Agendamento(Base):
             "avisado_em": self.avisado_em.isoformat() if self.avisado_em else None,
             "pago_avulso_em": self.pago_avulso_em.isoformat() if self.pago_avulso_em else None,
             "forma_pagamento_avulso": self.forma_pagamento_avulso,
+            "busca_avulso": bool(self.busca_avulso),
             "registrado_em": self.registrado_em.isoformat() if self.registrado_em else None,
             "atualizado_em": self.atualizado_em.isoformat() if self.atualizado_em else None
         }

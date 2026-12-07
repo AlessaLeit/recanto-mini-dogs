@@ -137,6 +137,7 @@ class PacoteCreate(BaseModel):
     valor_banho_base: float = Field(gt=0)
     valor_cobrado: float = Field(gt=0)
     valor_transporte: Optional[float] = 0.0
+    busca: bool = False
     limite_banhos_mes: Optional[int] = None
     ativo: bool = True
 
@@ -199,6 +200,7 @@ class PacoteUpdate(BaseModel):
     valor_cobrado: Optional[float] = None
     valor_banho_base: Optional[float] = None
     valor_transporte: Optional[float] = None
+    busca: Optional[bool] = None
     limite_banhos_mes: Optional[int] = None
     ativo: Optional[bool] = None
     cachorros_adicionais_ids: Optional[List[int]] = None
@@ -222,6 +224,7 @@ class PacoteResponse(BaseModel):
     valor_banho_base: float
     valor_cobrado: float
     valor_transporte: float = 0.0
+    busca: bool = False
     valores_cachorros: Dict[str, float] = Field(default_factory=dict)
     valor_banho_equivalente: float = 0.0
     valor_banho_por_cachorro: Dict[str, float] = Field(default_factory=dict)

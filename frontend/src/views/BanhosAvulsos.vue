@@ -34,6 +34,11 @@
           <label for="av-obs">Observação</label>
           <input id="av-obs" v-model="form.observacao" placeholder="Ex: Tosa higiênica (deixe em branco se for só banho)" />
         </div>
+        <label class="opcao-busca form-group-wide" :class="{ ligada: form.busca_avulso }">
+          <input type="checkbox" v-model="form.busca_avulso" />
+          <Icone nome="carro" />
+          Precisa buscar o cachorro
+        </label>
         <div class="form-actions">
           <button type="submit" class="btn btn-primario" :disabled="salvando">
             {{ salvando ? 'Salvando...' : '+ Registrar Banho Avulso' }}
@@ -96,6 +101,7 @@
           <tr v-for="ag in filtrados" :key="ag.id">
             <td class="col-nome">
               <strong>{{ ag.pet_nome_avulso }}</strong>
+              <span v-if="ag.busca_avulso" class="tag-busca" title="Precisa buscar"><Icone nome="carro" /></span>
               <div class="sub">{{ ag.cliente_nome_avulso }}</div>
             </td>
             <td data-label="Data">{{ formatarData(ag.data_banho) }}</td>
@@ -189,6 +195,11 @@
             <label for="ed-obs">Observação</label>
             <input id="ed-obs" v-model="editando.observacao" placeholder="Deixe em branco se for só banho" />
           </div>
+          <label class="opcao-busca" :class="{ ligada: editando.busca_avulso }">
+            <input type="checkbox" v-model="editando.busca_avulso" />
+            <Icone nome="carro" />
+            Precisa buscar o cachorro
+          </label>
           <div class="modal-actions">
             <button type="button" @click="editando = null" class="btn btn-cancelar">Cancelar</button>
             <button type="submit" class="btn btn-primario" :disabled="salvandoEdicao">
@@ -323,7 +334,8 @@ function formDefault() {
     data_banho: hojeLocal(),
     turno: 'manha',
     valor_avulso: null,
-    observacao: ''
+    observacao: '',
+    busca_avulso: false
   }
 }
 
@@ -439,6 +451,7 @@ function abrirEdicao(ag) {
     turno: ag.turno || 'manha',
     valor_avulso: Number(ag.valor_avulso) || 0,
     observacao: ag.extras?.info || '',
+    busca_avulso: !!ag.busca_avulso,
     extras: ag.extras || {}
   }
 }
@@ -456,6 +469,7 @@ async function salvarEdicao() {
       data_banho: e.data_banho,
       turno: e.turno,
       valor_avulso: e.valor_avulso,
+      busca_avulso: e.busca_avulso,
       extras: { ...e.extras, info: e.observacao.trim() }
     })
     editando.value = null
@@ -541,6 +555,25 @@ onMounted(carregar)
   gap: 1rem;
 }
 .form-group-wide { grid-column: 1 / -1; }
+.opcao-busca {
+  display: flex; align-items: center; gap: 8px;
+  padding: 0.6rem 0.8rem;
+  margin-bottom: 1rem;
+  border: 1.5px solid var(--creme-escuro);
+  border-radius: 8px;
+  font-weight: 700; font-size: 0.9rem; color: var(--marrom);
+  cursor: pointer;
+}
+.opcao-busca.ligada { background: var(--dourado-bg); border-color: var(--dourado); }
+.opcao-busca input { width: 18px; height: 18px; accent-color: var(--marrom); }
+.opcao-busca .icone { width: 1.3em; height: 1.3em; }
+.tag-busca {
+  display: inline-flex; align-items: center; justify-content: center;
+  margin-left: 6px; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--marrom); color: var(--dourado-claro);
+  vertical-align: middle;
+}
+.tag-busca .icone { width: 15px; height: 15px; }
 .form-group label { display: block; margin-bottom: 0.3rem; font-weight: 700; font-size: 0.88rem; color: var(--marrom); }
 .form-group input,
 .form-group select {

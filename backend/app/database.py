@@ -122,11 +122,16 @@ def ensure_schema_upgrades() -> None:
             ("avisado_em", "TIMESTAMP"),
             ("pago_avulso_em", "DATE"),
             ("forma_pagamento_avulso", "VARCHAR(20)"),
+            ("busca_avulso", "BOOLEAN DEFAULT FALSE"),
         ],
         "creditos_cliente": [("origem", "VARCHAR(20)")],
         "cachorros": [("criado_em", "TIMESTAMP DEFAULT CURRENT_TIMESTAMP")],
         "pagamentos": [("observacao", "TEXT"), ("origem", "VARCHAR(20)")],
-        "pacotes": [("valores_cachorros", "JSON"), ("turno", "VARCHAR(10) DEFAULT 'manha'")],
+        "pacotes": [
+            ("valores_cachorros", "JSON"),
+            ("turno", "VARCHAR(10) DEFAULT 'manha'"),
+            ("busca", "BOOLEAN DEFAULT FALSE"),
+        ],
         "clientes": [
             ("whatsapp", "VARCHAR(20)"),
             ("envio_comanda", "VARCHAR(20) DEFAULT 'impresso'"),
@@ -145,6 +150,12 @@ def ensure_schema_upgrades() -> None:
             if nome_coluna == "criado_em":
                 with engine.begin() as conn:
                     conn.execute(text(f"UPDATE {tabela} SET criado_em = CURRENT_TIMESTAMP WHERE criado_em IS NULL"))
+            if tabela == "pacotes" and nome_coluna == "busca":
+                # Uma vez só, ao criar a coluna: quem já cobra transporte precisa de busca
+                with engine.begin() as conn:
+                    conn.execute(
+                        text("UPDATE pacotes SET busca = :sim WHERE valor_transporte > 0"), {"sim": True}
+                    )
 
     # Origem dos lançamentos (para o caixa do mês). Registros criados antes da
     # coluna existir são classificados uma única vez pelo texto que o próprio

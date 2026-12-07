@@ -57,9 +57,23 @@
       </div>
 
 
-      <div class="info-card clickable" @click="abrirEditarPacote" title="Clique para editar transporte">
-        <span class="info-label">Transporte</span>
-        <span class="info-value">R$ {{ formatarValor(pacote?.valor_transporte || 0) }}</span>
+      <div class="info-card card-busca" :class="{ ligada: pacote?.busca }">
+        <span class="info-label">Busca / Transporte</span>
+        <button
+          type="button"
+          class="btn-busca"
+          :class="{ ligada: pacote?.busca }"
+          :aria-pressed="!!pacote?.busca"
+          :disabled="salvandoBusca"
+          @click="alternarBusca"
+          title="Clique para ligar ou desligar a busca"
+        >
+          <Icone nome="carro" />
+          {{ pacote?.busca ? 'Buscar: SIM' : 'Buscar: NÃO' }}
+        </button>
+        <button type="button" class="link-transporte" @click="abrirEditarPacote" title="Clique para editar o valor do transporte">
+          Transporte R$ {{ formatarValor(pacote?.valor_transporte || 0) }} <Icone nome="editar" />
+        </button>
       </div>
 
       <div class="info-card">
@@ -818,6 +832,21 @@ async function executarRemoverPagamento() {
   }
 }
 
+// Liga/desliga "precisa buscar" (filtro do painel do motorista)
+const salvandoBusca = ref(false)
+async function alternarBusca() {
+  if (!pacote.value) return
+  salvandoBusca.value = true
+  try {
+    const { data } = await pacoteApi.atualizar(pacote.value.id, { busca: !pacote.value.busca })
+    pacote.value.busca = !!data.busca
+  } catch (err) {
+    alert('Erro ao alterar a busca: ' + (err.response?.data?.detail || err.message || err))
+  } finally {
+    salvandoBusca.value = false
+  }
+}
+
 function abrirEditarPacote() {
   formPacote.value = {
     tipo_plano: pacote.value.tipo_plano,
@@ -1082,6 +1111,41 @@ onMounted(carregarPacote)
 .info-card.status-pago { border-bottom-color: var(--marrom-claro); }
 
 .info-card.clickable { cursor: pointer; }
+
+.card-busca { border-bottom-color: var(--creme-escuro); align-items: flex-start; }
+.card-busca.ligada { border-bottom-color: var(--marrom); background: var(--dourado-bg); }
+.btn-busca {
+  display: inline-flex; align-items: center; gap: 6px;
+  margin-top: 2px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 2px solid var(--creme-escuro);
+  background: var(--creme);
+  color: var(--text-muted);
+  font-size: 1rem; font-weight: 800;
+  cursor: pointer;
+  font-family: inherit;
+  white-space: nowrap;
+}
+.btn-busca .icone { width: 1.3em; height: 1.3em; }
+.btn-busca.ligada {
+  background: var(--marrom);
+  border-color: var(--marrom);
+  color: var(--dourado-claro);
+}
+.btn-busca:hover { border-color: var(--dourado); }
+.btn-busca:disabled { opacity: 0.6; cursor: wait; }
+.link-transporte {
+  display: inline-flex; align-items: center; gap: 4px;
+  margin-top: 4px; padding: 0;
+  border: none; background: none;
+  color: var(--text-muted);
+  font-size: 0.8rem; font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  text-decoration: underline dotted;
+}
+.link-transporte:hover { color: var(--marrom); }
 .info-card.clickable:hover {
   transform: translateY(-3px);
   box-shadow: var(--shadow-md);
@@ -1480,6 +1544,8 @@ onMounted(carregarPacote)
   .info-card { padding: 0.9rem 0.8rem; min-width: 0; }
   .info-label, .info-sub { white-space: normal; overflow-wrap: anywhere; }
   .info-value { font-size: 1.25rem; }
+  .btn-busca { font-size: 0.88rem; padding: 5px 9px; gap: 4px; max-width: 100%; }
+  .link-transporte { text-align: left; }
 
   .agendamentos-table, .agendamentos-table tbody, .agendamentos-table tfoot,
   .pagamentos-table, .pagamentos-table tbody { display: block; width: 100%; }
