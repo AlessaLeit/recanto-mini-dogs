@@ -841,3 +841,34 @@ def test_reimprimir_recusa_lista_vazia_e_id_inexistente():
 def test_pdf_modelo_de_exemplo_e_gerado():
     r = client.get("/api/v1/comandas-impressao/pdf/exemplo")
     assert r.status_code == 200 and r.content.startswith(b"%PDF")
+
+
+# ---------------------------------------------------------------------------
+# Comanda: banho com falta não é cobrado; total = o que foi feito
+# ---------------------------------------------------------------------------
+
+def test_comanda_total_soma_so_banhos_feitos_extras_e_transporte():
+    from app.services import whatsapp_service
+    from app.models import Pacote
+    c = client.post("/api/v1/clientes/", json={"nome": "Cliente Falta"}).json()
+    d = client.post("/api/v1/cachorros/", json={"cliente_id": c["id"], "nome": "Bolt", "porte": "medio"}).json()
+    p = client.post("/api/v1/pacotes/", json={
+        "cachorro_id": d["id"], "tipo_plano": "quinzenal", "dia_da_semana": "terca",
+        "valor_banho_base": 75.5, "valor_transporte": 10, "valor_cobrado": 161}).json()
+    ags = client.get(f"/api/v1/pacotes/{p['id']}/agendamentos").json()
+    client.put(f"/api/v1/agendamentos/{ags[0]['id']}", json={
+        "status_presenca": "concluido", "extras": {"info": "Tosa hig.", "valor_extra": 1000}})
+    client.put(f"/api/v1/agendamentos/{ags[1]['id']}", json={"status_presenca": "faltou"})
+
+    db = TestingSessionLocal()
+    try:
+        pacote = db.get(Pacote, p["id"])
+        dados = whatsapp_service.montar_dados_comanda(pacote)
+        texto = whatsapp_service.formatar_comanda_mensagem(pacote)
+    finally:
+        db.close()
+
+    assert len(dados["banhos"]) == 1
+    assert dados["total"] == 75.5 + 1000 + 10  # a falta não entra
+    assert "Total: R$ 1.085,50" in texto       # separador de milhar
+    assert "Tosa hig." in texto                # ponto do texto não vira vírgula

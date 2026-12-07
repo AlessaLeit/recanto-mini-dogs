@@ -222,9 +222,19 @@ def montar_dados_comanda(pacote) -> Dict[str, Any]:
         "mes_label": mes_label,
         "banhos": linhas_banhos,
         "transporte": pacote.valor_transporte or 0.0,
-        "total": pacote.valor_cobrado,
+        # Total = o que foi feito: banhos concluídos (só os pets presentes),
+        # extras desses dias e transporte. Banho com falta não é cobrado, então
+        # a conta da comanda sempre fecha com as linhas listadas.
+        "total": round(
+            sum(b["valor"] + b["extra_valor"] for b in linhas_banhos) + (pacote.valor_transporte or 0.0), 2
+        ),
         "status_label": _STATUS_LABELS.get(pacote.status_pagamento, pacote.status_pagamento),
     }
+
+
+def _moeda(valor: float) -> str:
+    """1762.5 -> '1.762,50' (padrão brasileiro)."""
+    return f"{float(valor or 0):,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
 def formatar_comanda_mensagem(pacote) -> str:
@@ -245,18 +255,18 @@ def formatar_comanda_mensagem(pacote) -> str:
         linhas.append(f"📅 {dados['mes_label']}")
         for banho in dados["banhos"]:
             data_fmt = banho["data"].strftime("%d/%m/%Y")
-            linha = f"{data_fmt} — R$ {banho['valor']:.2f}".replace(".", ",")
+            linha = f"{data_fmt} — R$ {_moeda(banho['valor'])}"
             if banho["pets"]:
                 linha += f" ({', '.join(banho['pets'])})"
             if banho["extra_valor"]:
-                linha += f" + {banho['extra_info'] or 'extra'} R$ {banho['extra_valor']:.2f}".replace(".", ",")
+                linha += f" + {banho['extra_info'] or 'extra'} R$ {_moeda(banho['extra_valor'])}"
             linhas.append(linha)
     else:
         linhas.append("Nenhum banho concluído neste ciclo.")
 
     if dados["transporte"]:
-        linhas.append(f"🚗 Transporte: R$ {dados['transporte']:.2f}".replace(".", ","))
+        linhas.append(f"🚗 Transporte: R$ {_moeda(dados['transporte'])}")
 
     linhas.append("")
-    linhas.append(f"💰 *Total: R$ {dados['total']:.2f}*".replace(".", ","))
+    linhas.append(f"💰 *Total: R$ {_moeda(dados['total'])}*")
     return "\n".join(linhas)

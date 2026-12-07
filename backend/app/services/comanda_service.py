@@ -146,7 +146,8 @@ def _montar_linhas_tabela(dados: dict) -> List[tuple]:
 
 
 def _fmt_moeda(v: float) -> str:
-    return f"{v:.2f}".replace(".", ",")
+    """1762.5 -> '1.762,50' (padrão brasileiro)."""
+    return f"{float(v or 0):,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
 def _desenhar_comanda(c: canvas.Canvas, x: float, y: float, dados: dict) -> None:
