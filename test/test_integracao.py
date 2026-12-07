@@ -807,3 +807,37 @@ def test_whatsapp_cadastrar_numero_na_lista_permite_enviar(zap_enviados):
     assert r.status_code == 200, r.text
     assert len(zap_enviados) == 1
     assert client.get("/api/v1/whatsapp/comandas-pendentes").json() == []
+
+
+# ---------------------------------------------------------------------------
+# Comandas impressas: lista das já impressas e reimpressão
+# ---------------------------------------------------------------------------
+
+def test_comanda_impressa_vai_para_impressas_e_pode_ser_reimpressa():
+    _pacote_fechado_whatsapp(nome_pet="Bidu", envio="impresso")
+    pendentes = client.get("/api/v1/comandas-impressao/pendentes").json()
+    assert len(pendentes) == 1 and pendentes[0]["total"] == 120
+    assert client.get("/api/v1/comandas-impressao/impressas").json() == []
+
+    r = client.get("/api/v1/comandas-impressao/pdf")
+    assert r.status_code == 200 and r.content.startswith(b"%PDF")
+    assert client.get("/api/v1/comandas-impressao/pendentes").json() == []
+
+    impressas = client.get("/api/v1/comandas-impressao/impressas").json()
+    assert [i["pet_nome"] for i in impressas] == ["Bidu"]
+    assert impressas[0]["impresso_em"]
+
+    r = client.post("/api/v1/comandas-impressao/pdf/reimprimir", json={"ids": [impressas[0]["id"]]})
+    assert r.status_code == 200 and r.content.startswith(b"%PDF")
+    # Reimprimir não devolve nada para a fila
+    assert client.get("/api/v1/comandas-impressao/pendentes").json() == []
+
+
+def test_reimprimir_recusa_lista_vazia_e_id_inexistente():
+    assert client.post("/api/v1/comandas-impressao/pdf/reimprimir", json={"ids": []}).status_code == 422
+    assert client.post("/api/v1/comandas-impressao/pdf/reimprimir", json={"ids": [9999]}).status_code == 404
+
+
+def test_pdf_modelo_de_exemplo_e_gerado():
+    r = client.get("/api/v1/comandas-impressao/pdf/exemplo")
+    assert r.status_code == 200 and r.content.startswith(b"%PDF")

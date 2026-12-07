@@ -20,7 +20,7 @@ from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas
 
 from app.models import ComandaImpressao, Pacote, Cachorro
-from app.services import comanda_whatsapp_service
+from app.services import comanda_whatsapp_service, whatsapp_service
 
 logger = logging.getLogger(__name__)
 
@@ -74,6 +74,38 @@ def listar_pendentes(db: Session) -> List[ComandaImpressao]:
         .order_by(ComandaImpressao.criado_em)
         .all()
     )
+
+
+def listar_impressas(db: Session, limite: int = 30) -> List[ComandaImpressao]:
+    """Últimas comandas já impressas, mais recentes primeiro (para reimprimir)."""
+    return (
+        db.query(ComandaImpressao)
+        .options(
+            joinedload(ComandaImpressao.pacote).joinedload(Pacote.cachorro).joinedload(Cachorro.cliente),
+            joinedload(ComandaImpressao.pacote).joinedload(Pacote.agendamentos),
+        )
+        .filter(ComandaImpressao.impresso_em.is_not(None))
+        .order_by(ComandaImpressao.impresso_em.desc(), ComandaImpressao.id.desc())
+        .limit(limite)
+        .all()
+    )
+
+
+def buscar_por_ids(db: Session, ids: List[int]) -> List[ComandaImpressao]:
+    """Comandas pelos ids, na ordem pedida (ids inexistentes são ignorados)."""
+    if not ids:
+        return []
+    itens = (
+        db.query(ComandaImpressao)
+        .options(
+            joinedload(ComandaImpressao.pacote).joinedload(Pacote.cachorro).joinedload(Cachorro.cliente),
+            joinedload(ComandaImpressao.pacote).joinedload(Pacote.agendamentos),
+        )
+        .filter(ComandaImpressao.id.in_(ids))
+        .all()
+    )
+    por_id = {i.id: i for i in itens}
+    return [por_id[i] for i in dict.fromkeys(ids) if i in por_id]
 
 
 # A4 em pontos (reportlab): ~595 x 842. Cada comanda ocupa 1/4 da página (2x2),

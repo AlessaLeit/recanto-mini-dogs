@@ -23,6 +23,7 @@ ROTAS_PROTEGIDAS = [
     "/api/v1/whatsapp/comandas-pendentes",
     "/api/v1/whatsapp/comandas-enviadas",
     "/api/v1/comandas-impressao/pendentes",
+    "/api/v1/comandas-impressao/impressas",
     "/api/v1/creditos/",
 ]
 
@@ -75,6 +76,11 @@ def _login(client, email="ale@canil.com", senha="senha-boa-123"):
 @pytest.mark.parametrize("rota", ROTAS_PROTEGIDAS)
 def test_rotas_exigem_token(client_sem_auth, rota):
     assert client_sem_auth.get(rota).status_code == 401
+
+
+def test_reimprimir_comanda_exige_token(client_sem_auth):
+    r = client_sem_auth.post("/api/v1/comandas-impressao/pdf/reimprimir", json={"ids": [1]})
+    assert r.status_code == 401
 
 
 def test_token_invalido_e_rejeitado(client_sem_auth):
