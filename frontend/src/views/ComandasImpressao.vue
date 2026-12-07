@@ -46,7 +46,7 @@
               <strong>{{ item.cliente_nome }}</strong>
               <div class="sub">{{ item.pet_nome }}</div>
             </td>
-            <td>{{ formatarData(item.criado_em) }}</td>
+            <td class="col-data" data-label="Pacote fechado em">{{ formatarData(item.criado_em) }}</td>
             <td class="col-valor">R$ {{ formatarValor(item.total) }}</td>
             <td class="col-acao">
               <router-link :to="`/pacotes/${item.pacote_id}`" class="link-pacote"><Icone nome="olho" /> Ver pacote</router-link>
@@ -85,7 +85,7 @@
               <strong>{{ item.cliente_nome }}</strong>
               <div class="sub">{{ item.pet_nome }}</div>
             </td>
-            <td>{{ formatarData(item.impresso_em) }}</td>
+            <td class="col-data" data-label="Impressa em">{{ formatarData(item.impresso_em) }}</td>
             <td class="col-valor">R$ {{ formatarValor(item.total) }}</td>
             <td class="col-acao">
               <button class="btn btn-ghost btn-sm" :disabled="reimprimindo !== null" @click="reimprimir([item.id], item.id)">
@@ -289,4 +289,21 @@ onMounted(() => { carregar(); carregarImpressas() })
 .btn-ghost:disabled { opacity: 0.6; cursor: not-allowed; }
 .page-title { display: flex; align-items: center; gap: 0.6rem; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; }
+
+/* Celular: cada comanda vira um cartão (nome e valor em cima, data e botão embaixo) */
+@media (max-width: 640px) {
+  .comandas-table thead { display: none; }
+  .comandas-table, .comandas-table tbody { display: block; }
+  .comandas-table tbody tr {
+    display: grid; grid-template-columns: 1fr auto; gap: 0.4rem 0.8rem; align-items: center;
+    padding: 0.8rem 0; border-bottom: 1px solid var(--creme-escuro);
+  }
+  .comandas-table tbody tr:last-child { border-bottom: none; }
+  .comandas-table td { display: block; padding: 0; border: none; }
+  .comandas-table .col-valor { text-align: right; font-weight: 800; white-space: nowrap; }
+  .comandas-table .col-data { grid-column: 1 / -1; color: var(--text-muted); font-size: 0.85rem; }
+  .comandas-table .col-data::before { content: attr(data-label) ": "; font-weight: 700; }
+  .comandas-table .col-acao { grid-column: 1 / -1; }
+  .comandas-table .col-acao .btn { width: 100%; min-height: 40px; }
+}
 </style>

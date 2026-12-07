@@ -93,13 +93,13 @@
         </thead>
         <tbody>
           <tr v-for="ag in agendamentos" :key="ag.id" :class="ag.status_presenca">
-            <td><strong>{{ formatarData(ag.data_banho) }}</strong></td>
-            <td :class="{ 'clickable-cell': !pacote?.fechado }" @click="!pacote?.fechado && abrirEditarExtras(ag)">
+            <td class="col-data"><strong>{{ formatarData(ag.data_banho) }}</strong></td>
+            <td data-label="Período" :class="{ 'clickable-cell': !pacote?.fechado }" @click="!pacote?.fechado && abrirEditarExtras(ag)">
               <span class="turno-badge" :class="ag.turno === 'tarde' ? 'tarde' : 'manha'">
                 {{ ag.turno === 'tarde' ? 'Tarde' : 'Manhã' }}
               </span>
             </td>
-            <td :class="{ 'clickable-cell': !pacote?.fechado }" @click="!pacote?.fechado && abrirEditarExtras(ag)">
+            <td data-label="Status" :class="{ 'clickable-cell': !pacote?.fechado }" @click="!pacote?.fechado && abrirEditarExtras(ag)">
               <!-- Pacote multi-cachorro: mostra o status de cada pet do dia -->
               <template v-if="qtdCachorros > 1">
                 <span
@@ -117,10 +117,10 @@
                 {{ rotuloStatus(ag.status_presenca).toUpperCase() }}
               </span>
             </td>
-            <td :class="{ 'clickable-cell': !pacote?.fechado }" @click="!pacote?.fechado && abrirEditarExtras(ag)">{{ ag.extras?.info || '-' }}</td>
-            <td>R$ {{ formatarValor(valorBanhoDia(ag)) }}</td>
-            <td :class="{ 'clickable-cell': !pacote?.fechado }" @click="!pacote?.fechado && abrirEditarExtras(ag)">R$ {{ formatarValor(ag.extras?.valor_extra || 0) }}</td>
-            <td v-if="!pacote?.fechado">
+            <td data-label="Itens extras" :class="{ 'sem-extra': !ag.extras?.info, 'clickable-cell': !pacote?.fechado }" @click="!pacote?.fechado && abrirEditarExtras(ag)">{{ ag.extras?.info || '-' }}</td>
+            <td data-label="Valor banho">R$ {{ formatarValor(valorBanhoDia(ag)) }}</td>
+            <td data-label="Valor extra" :class="{ 'clickable-cell': !pacote?.fechado }" @click="!pacote?.fechado && abrirEditarExtras(ag)">R$ {{ formatarValor(ag.extras?.valor_extra || 0) }}</td>
+            <td v-if="!pacote?.fechado" class="col-acoes">
               <div class="acoes">
                 <button @click="abrirEditarExtras(ag)" class="btn-acao btn-acao-verde" title="Adicionar Item Extra" aria-label="Adicionar item extra"><svg class="icone-acao" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
                 <button @click="abrirEditarData(ag)" class="btn-acao btn-acao-ghost" title="Editar data" aria-label="Editar data"><svg class="icone-acao" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></button>
@@ -131,7 +131,7 @@
         </tbody>
         <tfoot>
           <tr class="total-row">
-            <td colspan="4" style="text-align:right"><strong>Total do Pacote:</strong></td>
+            <td colspan="4" class="total-rotulo" style="text-align:right"><strong>Total do Pacote:</strong></td>
             <td colspan="3"><strong>R$ {{ formatarValor(totalPacote) }}</strong></td>
           </tr>
         </tfoot>
@@ -183,11 +183,11 @@
         </thead>
         <tbody>
           <tr v-for="pg in pacote.pagamentos" :key="pg.id" :class="{ 'linha-estorno': pg.valor_pago < 0 }">
-            <td><strong>{{ formatarData(pg.data_pagamento) }}</strong></td>
-            <td>R$ {{ formatarValor(pg.valor_pago) }}</td>
-            <td>{{ formatarTipoPagamento(pg.tipo_pagamento) }}</td>
-            <td class="col-observacao">{{ pg.observacao || '-' }}</td>
-            <td>
+            <td class="col-data"><strong>{{ formatarData(pg.data_pagamento) }}</strong></td>
+            <td data-label="Valor">R$ {{ formatarValor(pg.valor_pago) }}</td>
+            <td data-label="Método">{{ formatarTipoPagamento(pg.tipo_pagamento) }}</td>
+            <td class="col-observacao" :class="{ 'sem-obs': !pg.observacao }">{{ pg.observacao || '-' }}</td>
+            <td class="col-acoes">
               <div class="acoes" v-if="pg.valor_pago >= 0">
                 <button @click="abrirEditarPagamento(pg)" class="btn-acao btn-acao-ghost" title="Editar pagamento" aria-label="Editar pagamento"><svg class="icone-acao" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
                 <button @click="confirmarRemoverPagamento(pg)" class="btn-acao btn-acao-perigo" title="Excluir pagamento" aria-label="Excluir pagamento"><svg class="icone-acao" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button>
@@ -196,9 +196,9 @@
           </tr>
           <!-- Sobra deste pacote que virou crédito do cliente -->
           <tr v-for="cg in pacote.creditos_gerados || []" :key="'cg-' + cg.id" class="linha-credito">
-            <td><strong>{{ formatarData(cg.data_pagamento) }}</strong></td>
-            <td>R$ {{ formatarValor(cg.valor) }}</td>
-            <td>Crédito</td>
+            <td class="col-data"><strong>{{ formatarData(cg.data_pagamento) }}</strong></td>
+            <td data-label="Valor">R$ {{ formatarValor(cg.valor) }}</td>
+            <td data-label="Método">Crédito</td>
             <td class="col-observacao">
               {{ (cg.observacao || '').includes('falta')
                 ? 'Banho com falta não é cobrado: o que foi pago por ele virou crédito do cliente.'
@@ -1474,4 +1474,39 @@ onMounted(carregarPacote)
 /* Os estilos de presença por pet (.presencas-grid, .presenca-pet*) e
    .helper-text ficam no estilo global do App.vue, porque também são usados
    pelo modal da Agenda (Dashboard.vue). */
+
+/* Celular: banhos e pagamentos viram cartões, sem rolar a página para o lado */
+@media (max-width: 700px) {
+  .info-card { padding: 0.9rem 0.8rem; min-width: 0; }
+  .info-label, .info-sub { white-space: normal; overflow-wrap: anywhere; }
+  .info-value { font-size: 1.25rem; }
+
+  .agendamentos-table, .agendamentos-table tbody, .agendamentos-table tfoot,
+  .pagamentos-table, .pagamentos-table tbody { display: block; width: 100%; }
+  .agendamentos-table thead, .pagamentos-table thead { display: none; }
+  .agendamentos-table tbody tr, .pagamentos-table tbody tr {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem 0.8rem; align-items: start;
+    padding: 0.8rem; margin-bottom: 0.7rem; border-radius: 8px;
+    border: 1px solid var(--creme-escuro);
+  }
+  .agendamentos-table tr.concluido { background: var(--verde-bg); }
+  .agendamentos-table tr.faltou { background: #fdf0f0; }
+  .agendamentos-table tbody td, .pagamentos-table tbody td {
+    display: block; padding: 0; border: none; background: none !important; min-width: 0; white-space: normal;
+  }
+  .agendamentos-table td[data-label]::before, .pagamentos-table td[data-label]::before {
+    content: attr(data-label); display: block; margin-bottom: 2px;
+    font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px; color: var(--text-muted);
+  }
+  .agendamentos-table .col-data, .pagamentos-table .col-data { grid-column: 1; grid-row: 1; align-self: center; font-size: 1rem; }
+  .agendamentos-table .col-acoes, .pagamentos-table .col-acoes { grid-column: 2; grid-row: 1; justify-self: end; }
+  .agendamentos-table td.sem-extra { display: none; }
+  .agendamentos-table td[data-label="Itens extras"] { grid-column: 1 / -1; }
+  .pagamentos-table .col-observacao { grid-column: 1 / -1; max-width: none; }
+  .pagamentos-table .col-observacao.sem-obs { display: none; }
+  .agendamentos-table .status-badge { white-space: normal; }
+  .agendamentos-table tfoot tr { display: flex; justify-content: space-between; padding: 0.8rem; border-radius: 8px; }
+  .agendamentos-table tfoot td { display: block; padding: 0; border: none; text-align: left !important; }
+  .btn-acao { min-width: 38px; min-height: 38px; }
+}
 </style>

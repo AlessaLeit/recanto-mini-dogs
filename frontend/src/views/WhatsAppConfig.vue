@@ -70,7 +70,7 @@
               v-model="buscaHistorico"
               type="text"
               class="search-input"
-              placeholder="Histórico de comandas enviadas: cliente ou pet..."
+              placeholder="Buscar comandas já enviadas..."
               aria-label="Buscar histórico de comandas enviadas por cliente ou pet"
             />
             <button v-if="buscaHistorico" @click="buscaHistorico = ''" class="search-clear" title="Limpar busca" aria-label="Limpar busca"><Icone nome="fechar" /></button>
@@ -84,7 +84,7 @@
               <li v-for="h in historico" :key="h.id" class="historico-item">
                 <div class="historico-nome">{{ h.cliente_nome }} <span class="historico-pet">· {{ h.pet_nome }}</span></div>
                 <div class="historico-meta">
-                  <Icone nome="check" /> Enviada em {{ formatarDataHora(h.enviado_em) }} · R$ {{ formatarValor(h.total) }}
+                  <Icone nome="check" /> Enviada em {{ formatarDataHora(h.enviado_em) }} · <span class="nowrap">R$ {{ formatarValor(h.total) }}</span>
                 </div>
               </li>
             </ul>
@@ -185,7 +185,7 @@
                 <div class="comanda-cliente">{{ item.cliente_nome }}</div>
                 <div class="comanda-pet">{{ item.pet_nome }}</div>
                 <div class="comanda-meta">
-                  Fechado em {{ formatarData(item.criado_em) }} · R$ {{ formatarValor(item.total) }}
+                  Fechado em {{ formatarData(item.criado_em) }} · <span class="nowrap">R$ {{ formatarValor(item.total) }}</span>
                   <template v-if="item.cliente_whatsapp"> · <Icone nome="mensagem" /> {{ item.cliente_whatsapp }}</template>
                 </div>
                 <div v-if="item.sem_whatsapp" class="comanda-estado erro">
@@ -737,4 +737,5 @@ onUnmounted(() => {
   padding: 0.2rem; line-height: 1; display: flex;
 }
 .search-clear:hover { color: var(--marrom); }
+.nowrap { white-space: nowrap; }
 </style>

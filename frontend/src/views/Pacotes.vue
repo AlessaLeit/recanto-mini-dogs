@@ -537,8 +537,16 @@ onMounted(async () => {
 }
 .search-clear:hover { color: var(--marrom); }
 
+/* Celular: busca na linha de cima e filtros em duas colunas, todos do mesmo tamanho */
+@media (max-width: 600px) {
+  .filters-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; padding: 0.8rem; }
+  .filters-bar .search-box { grid-column: 1 / -1; max-width: none; }
+  .filters-bar .filter-select { width: 100%; min-width: 0; box-sizing: border-box; height: 44px; padding: 0.5rem 0.55rem; font-size: 0.85rem; }
+  .page-header { margin-bottom: 1.4rem; }
+}
+
 /* GRID */
-.grid-3 { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1.2rem; }
+.grid-3 { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 1.2rem; }
 
 .empty-state {
   grid-column: 1 / -1; text-align: center;

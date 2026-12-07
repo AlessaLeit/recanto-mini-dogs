@@ -94,15 +94,15 @@
         </thead>
         <tbody>
           <tr v-for="ag in filtrados" :key="ag.id">
-            <td>
+            <td class="col-nome">
               <strong>{{ ag.pet_nome_avulso }}</strong>
               <div class="sub">{{ ag.cliente_nome_avulso }}</div>
             </td>
-            <td>{{ formatarData(ag.data_banho) }}</td>
-            <td>{{ ag.turno === 'tarde' ? 'Tarde' : 'Manhã' }}</td>
-            <td :class="{ 'valor-zero': !ag.valor_avulso }">R$ {{ formatarValor(ag.valor_avulso) }}</td>
-            <td class="col-obs">{{ ag.extras?.info || '-' }}</td>
-            <td>
+            <td data-label="Data">{{ formatarData(ag.data_banho) }}</td>
+            <td data-label="Turno">{{ ag.turno === 'tarde' ? 'Tarde' : 'Manhã' }}</td>
+            <td data-label="Valor" :class="{ 'valor-zero': !ag.valor_avulso }">R$ {{ formatarValor(ag.valor_avulso) }}</td>
+            <td data-label="Observação" class="col-obs" :class="{ 'sem-obs': !ag.extras?.info }">{{ ag.extras?.info || '-' }}</td>
+            <td data-label="Status">
               <span class="status-select-wrap" :class="ag.status_presenca">
               <Icone :nome="iconeStatus(ag.status_presenca)" class="status-select-icone" />
               <select
@@ -119,7 +119,7 @@
               </select>
               </span>
             </td>
-            <td>
+            <td data-label="Avisado">
               <button
                 type="button"
                 class="aviso-pill"
@@ -132,7 +132,7 @@
                 <span v-else>Não avisado</span>
               </button>
             </td>
-            <td>
+            <td data-label="Pagamento">
               <button
                 type="button"
                 class="pagamento-pill"
@@ -585,6 +585,33 @@ onMounted(carregar)
 @media (max-width: 800px) {
   .form-grid { grid-template-columns: 1fr; }
   .form-editar { grid-template-columns: 1fr; }
+}
+
+/* Celular: cada banho vira um cartão, com tudo visível sem rolar para o lado */
+@media (max-width: 700px) {
+  .filtros { display: grid; grid-template-columns: 1fr; gap: 0.6rem; }
+  .filtros select { width: 100%; min-width: 0; height: 44px; }
+
+  .avulsos-table thead { display: none; }
+  .avulsos-table, .avulsos-table tbody { display: block; }
+  .avulsos-table tbody tr {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 0.55rem 0.8rem;
+    padding: 0.9rem; margin-bottom: 0.8rem;
+    border: 2px solid var(--creme-escuro); border-radius: var(--radius); background: var(--white);
+  }
+  .avulsos-table tbody tr:hover td { background: none; }
+  .avulsos-table td { display: block; padding: 0; border: none; white-space: normal; min-width: 0; }
+  .avulsos-table td[data-label]::before {
+    content: attr(data-label); display: block; margin-bottom: 2px;
+    font-size: 0.7rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px; color: var(--text-muted);
+  }
+  .avulsos-table .col-nome { grid-column: 1; grid-row: 1; font-size: 1rem; }
+  .avulsos-table .col-acoes { grid-column: 2; grid-row: 1; justify-self: end; }
+  .avulsos-table .col-obs { grid-column: 1 / -1; max-width: none; white-space: normal; }
+  .avulsos-table .col-obs.sem-obs { display: none; }
+  .avulsos-table .status-select-wrap, .avulsos-table .status-select { width: 100%; }
+  .avulsos-table .aviso-pill, .avulsos-table .pagamento-pill { white-space: normal; }
+  .btn-acao { min-width: 40px; min-height: 40px; }
 }
 .btn-acao { display: inline-flex; align-items: center; justify-content: center; }
 </style>

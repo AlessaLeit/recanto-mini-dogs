@@ -452,4 +452,17 @@ onMounted(() => { clientesStore.fetchClientes() })
 .form-group textarea:focus { border-color: var(--dourado); outline: none; }
 .form-actions { display: flex; gap: 0.75rem; margin-top: 1.5rem; }
 .form-actions .btn { flex: 1; }
+
+/* Celular: botões descem para baixo do nome e quebram linha em vez de vazar */
+@media (max-width: 700px) {
+  .cliente-card { padding-left: 1rem; padding-right: 1rem; }
+  .cliente-header { flex-direction: column; gap: 0.7rem; }
+  .cliente-actions { flex-wrap: wrap; width: 100%; }
+  .cliente-actions .btn { flex: 1 1 auto; min-height: 40px; }
+  .cliente-actions .btn-danger { flex: 0 0 auto; }
+  .comanda-badge { white-space: nowrap; }
+  .dog-header { flex-wrap: wrap; gap: 0.5rem; }
+  .dog-actions { flex-wrap: wrap; }
+  .dog-actions .btn { min-height: 36px; }
+}
 </style>

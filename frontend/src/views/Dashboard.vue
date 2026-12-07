@@ -628,7 +628,7 @@ onMounted(async () => {
 .stat-label { color: var(--text-muted); font-size: 0.68rem; font-weight: 700; margin-top: 3px; text-transform: uppercase; letter-spacing: 0.4px; }
 
 /* GRID */
-.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+.grid-3 { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 1rem; }
 
 /* CARD */
 .card {

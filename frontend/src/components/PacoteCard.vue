@@ -183,7 +183,7 @@ const statusClass = computed(() => ({
 .info-val.pendente { color: #b94040; }
 
 .card-actions {
-  display: flex; gap: 0.5rem;
+  display: flex; flex-wrap: wrap; gap: 0.5rem;
   padding: 0.9rem 1.2rem;
   border-top: 2px solid var(--creme-escuro);
   background: var(--creme);
