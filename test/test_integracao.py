@@ -600,3 +600,96 @@ def test_historico_inclui_envio_feito_pelo_botao_do_pacote(zap_enviados):
     r = client.get("/api/v1/whatsapp/comandas-enviadas", params={"busca": "thor"}).json()
     assert [h["pacote_id"] for h in r] == [pacote_id]
     assert client.get("/api/v1/whatsapp/comandas-pendentes").json() == []
+
+
+# --- Sobra de pagamento vira crédito e é descontada no próximo pacote ---
+
+def _cliente_pet_pacote(nome_pet="Bob", valor=120):
+    c = client.post("/api/v1/clientes/", json={"nome": "Cliente Crédito"}).json()
+    d = client.post("/api/v1/cachorros/", json={"cliente_id": c["id"], "nome": nome_pet, "porte": "medio"}).json()
+    p = client.post("/api/v1/pacotes/", json={
+        "cachorro_id": d["id"], "tipo_plano": "quinzenal", "dia_da_semana": "terca",
+        "valor_banho_base": valor / 2, "valor_cobrado": valor}).json()
+    return c, d, p
+
+
+def _concluir_banhos(pacote_id):
+    for ag in client.get(f"/api/v1/pacotes/{pacote_id}/agendamentos").json():
+        client.put(f"/api/v1/agendamentos/{ag['id']}", json={"status_presenca": "concluido"})
+
+
+def _pagar(pacote_id, valor, data="2026-12-05"):
+    r = client.patch(f"/api/v1/pacotes/{pacote_id}/pagar", json={"valor_pago": valor, "data_pagamento": data})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def _saldo_credito(cliente_id):
+    return client.get("/api/v1/creditos/", params={"cliente_id": cliente_id}).json()["saldo"]
+
+
+def _proximo_pacote(pet_id, depois_de):
+    return next(p for p in client.get("/api/v1/pacotes/?incluir_inativos=true").json()
+                if p["cachorro_id"] == pet_id and p["id"] > depois_de)
+
+
+def test_sobra_paga_depois_do_fechamento_e_descontada_no_proximo_pacote():
+    """Caso comum: o pacote fecha (o próximo já nasce) e a cliente paga a mais depois."""
+    c, d, p1 = _cliente_pet_pacote()
+    _concluir_banhos(p1["id"])
+    p2 = _proximo_pacote(d["id"], p1["id"])
+    assert p2["valor_pago"] == 0
+
+    p1_pago = _pagar(p1["id"], 150)  # custava 120
+    assert p1_pago["valor_pago"] == 120 and p1_pago["status_pagamento"] == "pago"
+
+    p2 = client.get(f"/api/v1/pacotes/{p2['id']}").json()
+    assert p2["valor_pago"] == 30 and p2["status_pagamento"] == "parcial"
+    assert p2["pagamentos"][0]["observacao"].startswith("Crédito da sobra do pacote de")
+    assert _saldo_credito(c["id"]) == 0
+
+    # Histórico do pacote de origem mostra que a sobra virou crédito e já foi usada
+    p1 = client.get(f"/api/v1/pacotes/{p1['id']}").json()
+    assert [(g["valor"], g["saldo"]) for g in p1["creditos_gerados"]] == [(30, 0)]
+
+
+def test_sobra_sem_proximo_pacote_fica_aberta_e_e_usada_quando_ele_nasce():
+    c, d, p1 = _cliente_pet_pacote()
+    _pagar(p1["id"], 150)  # paga antes de fechar: ainda não existe próximo pacote
+
+    assert _saldo_credito(c["id"]) == 30
+    p1 = client.get(f"/api/v1/pacotes/{p1['id']}").json()
+    assert p1["cliente_credito_aberto"] == 30
+    assert [(g["valor"], g["saldo"]) for g in p1["creditos_gerados"]] == [(30, 30)]
+
+    _concluir_banhos(p1["id"])  # fecha e cria o próximo
+    p2 = _proximo_pacote(d["id"], p1["id"])
+    assert p2["valor_pago"] == 30
+    assert _saldo_credito(c["id"]) == 0
+
+
+def test_sobra_maior_que_o_proximo_pacote_quita_e_guarda_o_resto():
+    c, d, p1 = _cliente_pet_pacote()
+    _concluir_banhos(p1["id"])
+    p2 = _proximo_pacote(d["id"], p1["id"])
+
+    _pagar(p1["id"], 120 + p2["valor_cobrado"] + 15)
+
+    p2 = client.get(f"/api/v1/pacotes/{p2['id']}").json()
+    assert p2["status_pagamento"] == "pago"
+    assert _saldo_credito(c["id"]) == 15
+    assert client.get(f"/api/v1/pacotes/{p2['id']}").json()["cliente_credito_aberto"] == 15
+
+
+def test_sobra_nao_paga_pacote_de_outro_pet_nem_pacote_anterior():
+    c, d, p1 = _cliente_pet_pacote(nome_pet="Bob")
+    outro = client.post("/api/v1/cachorros/", json={"cliente_id": c["id"], "nome": "Rex", "porte": "pequeno"}).json()
+    p_outro = client.post("/api/v1/pacotes/", json={
+        "cachorro_id": outro["id"], "tipo_plano": "quinzenal", "dia_da_semana": "quarta",
+        "valor_banho_base": 50, "valor_cobrado": 100}).json()
+
+    _concluir_banhos(p1["id"])
+    _pagar(p1["id"], 150)
+
+    assert client.get(f"/api/v1/pacotes/{p_outro['id']}").json()["valor_pago"] == 0
+    assert client.get(f"/api/v1/pacotes/{_proximo_pacote(d['id'], p1['id'])['id']}").json()["valor_pago"] == 30

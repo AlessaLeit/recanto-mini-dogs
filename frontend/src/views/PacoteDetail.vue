@@ -139,9 +139,22 @@
     </div>
 
     <!-- Histórico de Pagamentos -->
-    <div class="pagamentos-section" v-if="pacote?.pagamentos?.length">
+    <div
+      class="pagamentos-section"
+      v-if="pacote?.pagamentos?.length || pacote?.creditos_gerados?.length || pacote?.cliente_credito_aberto > 0"
+    >
       <h3 class="section-title"><span class="section-title-bar"></span> Histórico de Pagamentos</h3>
-      <table class="pagamentos-table">
+
+      <!-- Crédito do cliente ainda não descontado: avisa em qualquer pacote dele. -->
+      <div v-if="pacote?.cliente_credito_aberto > 0" class="credito-aberto" role="status">
+        <Icone nome="dinheiro" />
+        <span>
+          <strong>Cliente com crédito aberto: R$ {{ formatarValor(pacote.cliente_credito_aberto) }}</strong>
+          — será descontado automaticamente no próximo pacote.
+        </span>
+      </div>
+
+      <table class="pagamentos-table" v-if="pacote?.pagamentos?.length || pacote?.creditos_gerados?.length">
         <thead>
           <tr>
             <th>Data</th>
@@ -163,6 +176,21 @@
                 <button @click="confirmarRemoverPagamento(pg)" class="btn-acao btn-acao-perigo" title="Excluir pagamento" aria-label="Excluir pagamento"><svg class="icone-acao" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button>
               </div>
             </td>
+          </tr>
+          <!-- Sobra deste pacote que virou crédito do cliente -->
+          <tr v-for="cg in pacote.creditos_gerados || []" :key="'cg-' + cg.id" class="linha-credito">
+            <td><strong>{{ formatarData(cg.data_pagamento) }}</strong></td>
+            <td>R$ {{ formatarValor(cg.valor) }}</td>
+            <td>Crédito</td>
+            <td class="col-observacao">
+              Pagou a mais: a sobra virou crédito do cliente.
+              <span v-if="cg.saldo <= 0.001" class="credito-situacao usado">Já descontado no próximo pacote.</span>
+              <span v-else-if="cg.saldo < cg.valor" class="credito-situacao aberto">
+                R$ {{ formatarValor(cg.valor - cg.saldo) }} já descontado; R$ {{ formatarValor(cg.saldo) }} em aberto.
+              </span>
+              <span v-else class="credito-situacao aberto">Em aberto: será descontado no próximo pacote.</span>
+            </td>
+            <td></td>
           </tr>
         </tbody>
       </table>
@@ -1231,11 +1259,20 @@ onMounted(carregarPacote)
 .pagamentos-table tbody tr:hover td { background: var(--creme); }
 .pagamentos-table .col-observacao {
   color: var(--text-muted);
-  max-width: 260px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  max-width: 360px;
 }
+.pagamentos-table tr.linha-credito td { background: var(--verde-bg); }
+.credito-situacao { display: block; font-weight: 700; font-size: 0.82rem; margin-top: 0.15rem; }
+.credito-situacao.usado { color: var(--verde); }
+.credito-situacao.aberto { color: #8b5e00; }
+.credito-aberto {
+  display: flex; align-items: center; gap: 0.5rem;
+  margin-bottom: 1rem; padding: 0.7rem 0.9rem;
+  background: var(--verde-bg); color: var(--text);
+  border-left: 4px solid var(--verde); border-radius: 8px;
+  font-size: 0.9rem;
+}
+.credito-aberto strong { color: var(--verde); }
 
 /* ── BOTÕES GERAIS ── */
 .btn {

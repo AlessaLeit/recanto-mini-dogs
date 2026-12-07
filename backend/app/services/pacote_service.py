@@ -208,9 +208,12 @@ class PacoteService:
                 valor=excedente,
                 data_pagamento=data_pagamento,
                 tipo_pagamento=tipo_pagamento,
-                observacao=f"Sobra do pagamento do pacote #{pacote.id}",
+                observacao=f"Sobra do pagamento do pacote de {credito_service.mes_do_pacote(pacote) or '#' + str(pacote.id)}",
                 origem_pacote_id=pacote.id,
             )
+            # Se o próximo pacote já existe (criado ao fechar este), a sobra é
+            # descontada nele agora; senão, fica como crédito até ele nascer.
+            credito_service.aplicar_em_pacotes_seguintes(self.db, pacote)
             self.db.refresh(pacote)
 
         if fechar_pacote:

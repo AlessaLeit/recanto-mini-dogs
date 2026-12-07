@@ -127,6 +127,20 @@ class Pacote(Base):
         cascade="all, delete-orphan",
         lazy="selectin"
     )
+    # Créditos que nasceram da sobra de pagamento deste pacote (histórico).
+    creditos_gerados: Mapped[List["CreditoCliente"]] = relationship(
+        "CreditoCliente",
+        primaryjoin="Pacote.id == foreign(CreditoCliente.origem_pacote_id)",
+        viewonly=True,
+        lazy="selectin",
+        order_by="CreditoCliente.id",
+    )
+
+    @property
+    def cliente_credito_aberto(self) -> float:
+        """Crédito do cliente ainda não descontado em nenhum pacote."""
+        cliente = self.cachorro.cliente if self.cachorro else None
+        return cliente.saldo_credito if cliente else 0.0
     
     # Propriedade calculada: limite de banhos baseado no plano
     @property

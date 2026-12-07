@@ -14,9 +14,9 @@
            Entra sozinho no próximo pacote que for criado. -->
       <div class="credito-area">
         <span v-if="credito.saldo > 0" class="credito-saldo">
-          Crédito: <strong>R$ {{ formatarValor(credito.saldo) }}</strong>
+          Crédito aberto: <strong>R$ {{ formatarValor(credito.saldo) }}</strong>
         </span>
-        <span v-else class="credito-vazio">Sem crédito adiantado</span>
+        <span v-else class="credito-vazio">Sem crédito aberto</span>
         <button @click="abrirAdiantado" class="btn-adiantado">+ Pagamento adiantado</button>
       </div>
     </div>
@@ -110,6 +110,9 @@
                  de pagamento aparece em "Ver detalhes completos". -->
             <div v-if="bloco.valoresPagos.length" class="pagamentos-feitos">
               {{ bloco.valoresPagos.map(formatarValor).join(' + ') }}
+            </div>
+            <div v-if="bloco.creditoGerado > 0" class="credito-gerado">
+              + R$ {{ formatarValor(bloco.creditoGerado) }} virou crédito
             </div>
             <div class="total-rotulo">{{ bloco.saldoRestante > 0 ? 'Falta' : 'Quitado' }}</div>
             <div class="total-valor">R$ {{ formatarValor(bloco.saldoRestante) }}</div>
@@ -279,7 +282,8 @@ const blocos = computed(() => {
       valorBanhoEquivalente,
       total,
       valoresPagos,
-      saldoRestante
+      saldoRestante,
+      creditoGerado: (pacote.creditos_gerados || []).reduce((s, c) => s + (c.valor || 0), 0)
     }
   })
 })
@@ -491,6 +495,7 @@ onMounted(carregarTudo)
 }
 .credito-saldo { font-size: 0.88rem; color: var(--text); white-space: nowrap; }
 .credito-saldo strong { color: var(--verde); font-size: 1rem; }
+.credito-gerado { font-size: 0.78rem; font-weight: 700; color: var(--verde); }
 .credito-vazio { font-size: 0.8rem; color: var(--text-muted); white-space: nowrap; }
 .btn-adiantado {
   background: var(--verde); color: var(--white);

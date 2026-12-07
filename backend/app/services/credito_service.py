@@ -16,6 +16,7 @@ import logging
 from datetime import date
 from typing import List, Optional
 
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.models import CreditoCliente, Pacote, Cachorro
@@ -75,6 +76,30 @@ def registrar_credito(
     return credito
 
 
+_MESES = [
+    "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
+    "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
+]
+
+
+def mes_do_pacote(pacote: Optional[Pacote]) -> Optional[str]:
+    """'Dezembro/2026': mês do primeiro banho do pacote (o mesmo exibido nas telas)."""
+    if not pacote:
+        return None
+    datas = sorted(ag.data_banho for ag in (pacote.agendamentos or []) if ag.data_banho)
+    ref = datas[0] if datas else (pacote.criado_em.date() if pacote.criado_em else None)
+    return f"{_MESES[ref.month - 1]}/{ref.year}" if ref else None
+
+
+def _observacao_uso(db: Session, credito: CreditoCliente) -> str:
+    """Texto do pagamento gerado pelo crédito no histórico do pacote que o recebe."""
+    if credito.origem_pacote_id:
+        mes = mes_do_pacote(db.get(Pacote, credito.origem_pacote_id))
+        origem = f"do pacote de {mes}" if mes else f"do pacote #{credito.origem_pacote_id}"
+        return f"Crédito da sobra {origem} (pago em {credito.data_pagamento.strftime('%d/%m/%Y')})"
+    return f"Crédito adiantado de {credito.data_pagamento.strftime('%d/%m/%Y')}"
+
+
 def aplicar_creditos(db: Session, pacote: Pacote) -> float:
     """
     Usa o crédito disponível do cliente para pagar o pacote informado.
@@ -105,7 +130,7 @@ def aplicar_creditos(db: Session, pacote: Pacote) -> float:
                 valor_pago=usar,
                 data_pagamento=credito.data_pagamento,
                 tipo_pagamento=credito.tipo_pagamento,
-                observacao=f"Crédito adiantado de {credito.data_pagamento.strftime('%d/%m/%Y')}",
+                observacao=_observacao_uso(db, credito),
             ))
             credito.valor_consumido = round((credito.valor_consumido or 0.0) + usar, 2)
 
@@ -124,3 +149,35 @@ def aplicar_creditos(db: Session, pacote: Pacote) -> float:
         db.rollback()
         logger.warning(f"Falha ao aplicar crédito no pacote {getattr(pacote, 'id', '?')}: {e}")
         return 0.0
+
+
+def aplicar_em_pacotes_seguintes(db: Session, pacote_origem: Pacote) -> float:
+    """
+    Desconta o crédito do cliente nos pacotes que vêm DEPOIS do pacote informado
+    (mesmo pet), quando eles já existem.
+
+    É o caso normal da sobra: ao fechar um pacote o próximo já é criado, e a
+    cliente costuma pagar o anterior depois disso. Sem esta etapa o crédito
+    ficaria parado até nascer o pacote seguinte, um mês depois.
+    """
+    ids_pets = [c.id for c in pacote_origem.cachorros_todos]
+    if not ids_pets:
+        return 0.0
+    seguintes = (
+        db.query(Pacote)
+        .filter(
+            Pacote.ativo.is_(True),
+            # Só os criados depois do pacote de origem (o id cresce a cada pacote).
+            Pacote.id > pacote_origem.id,
+            or_(
+                Pacote.cachorro_id.in_(ids_pets),
+                Pacote.cachorros_adicionais.any(Cachorro.id.in_(ids_pets)),
+            ),
+        )
+        .order_by(Pacote.id)
+        .all()
+    )
+    aplicado = 0.0
+    for pacote in seguintes:
+        aplicado = round(aplicado + aplicar_creditos(db, pacote), 2)
+    return aplicado

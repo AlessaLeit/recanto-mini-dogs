@@ -89,6 +89,16 @@ class PagamentoResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class CreditoGeradoResponse(BaseModel):
+    """Sobra de pagamento deste pacote que virou crédito do cliente."""
+    id: int
+    valor: float
+    saldo: float
+    data_pagamento: date
+
+    model_config = ConfigDict(from_attributes=True)
+
+
 class PagamentoUpdate(BaseModel):
     valor_pago: Optional[float] = Field(default=None, gt=0)
     data_pagamento: Optional[date] = None
@@ -215,6 +225,8 @@ class PacoteResponse(BaseModel):
     valor_banho_por_cachorro: Dict[str, float] = Field(default_factory=dict)
     valor_pago: float = 0.0
     pagamentos: List[PagamentoResponse] = []
+    creditos_gerados: List[CreditoGeradoResponse] = []
+    cliente_credito_aberto: float = 0.0
     ativo: bool
     fechado: bool = False
     criado_em: datetime
