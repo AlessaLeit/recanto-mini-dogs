@@ -9,7 +9,7 @@
         <p class="subheader">{{ pacote?.cliente_nome }}</p>
       </div>
       <div class="status-pill" :class="pacote?.status_pagamento" style="margin-right: 1rem;">
-        {{ (pacote?.status_pagamento || 'em_aberto').replace(/_/g, ' ').toUpperCase() }}
+        {{ pacote?.status_pagamento === 'fechado' ? 'FECHADO · A PAGAR' : (pacote?.status_pagamento || 'em_aberto').replace(/_/g, ' ').toUpperCase() }}
       </div>
     </div>
 
@@ -967,7 +967,7 @@ onMounted(carregarPacote)
 .status-pill.em_aberto { background: var(--dourado-claro); color: #6b4c00; }
 .status-pill.pago      { background: var(--verde-bg);      color: var(--verde); }
 .status-pill.parcial   { background: #fef0e0;              color: #8b5e00; }
-.status-pill.fechado   { background: #e0e0e0;              color: #424242; }
+.status-pill.fechado   { background: #e6edf7;              color: #2f4f7f; }
 .status-pill.atrasado  { background: #fdeaea;              color: #b94040; }
 
 /* ── INFO CARDS ── */

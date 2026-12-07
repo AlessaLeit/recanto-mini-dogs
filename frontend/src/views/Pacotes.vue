@@ -57,7 +57,7 @@
         <option value="em_aberto">Em Aberto</option>
         <option value="parcial">Parcial</option>
         <option value="atrasado">Atrasado</option>
-        <option value="fechado">Fechado (Aguardando)</option>
+        <option value="fechado">Fechado · A pagar</option>
         <option value="pago">Pago</option>
       </select>
     </div>

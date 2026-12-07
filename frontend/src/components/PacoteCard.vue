@@ -71,14 +71,15 @@ const statusPagamento = computed(() => ({
   pago: 'Pago',
   parcial: 'Parcial',
   atrasado: 'Atrasado',
-  fechado: 'Fechado'
+  fechado: 'Fechado · A pagar'
 }[props.pacote.status_pagamento] || 'Desconhecido'))
 
 const statusClass = computed(() => ({
   'badge-aberto':   props.pacote.status_pagamento === 'em_aberto',
   'badge-pago':     props.pacote.status_pagamento === 'pago',
   'badge-parcial':  props.pacote.status_pagamento === 'parcial',
-  'badge-atrasado': props.pacote.status_pagamento === 'atrasado'
+  'badge-atrasado': props.pacote.status_pagamento === 'atrasado',
+  'badge-fechado':  props.pacote.status_pagamento === 'fechado'
 }))
 
 function formatarValor(valor) { return Number(valor).toFixed(2).replace('.', ',') }
@@ -133,6 +134,7 @@ function formatarValor(valor) { return Number(valor).toFixed(2).replace('.', ','
 .badge-pago     { background: var(--verde-bg); color: var(--verde); }
 .badge-parcial  { background: #fef0e0; color: #8b5e00; }
 .badge-atrasado { background: #fdeaea; color: #b94040; }
+.badge-fechado  { background: #e6edf7; color: #2f4f7f; }
 
 .card-body { padding: 0.9rem 1.2rem; }
 .info-row {

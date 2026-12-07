@@ -113,7 +113,11 @@
             </div>
             <div class="total-rotulo">{{ bloco.saldoRestante > 0 ? 'Falta' : 'Quitado' }}</div>
             <div class="total-valor">R$ {{ formatarValor(bloco.saldoRestante) }}</div>
-            <span class="status-badge" :class="`status-${bloco.pacote.status_pagamento}`">
+            <span
+              class="status-badge"
+              :class="`status-${bloco.pacote.status_pagamento}`"
+              :title="bloco.pacote.status_pagamento === 'fechado' ? 'Todos os banhos já foram marcados, mas o pacote ainda não foi pago.' : null"
+            >
               {{ statusLabel(bloco.pacote.status_pagamento) }}
             </span>
 
@@ -199,7 +203,7 @@ function formatarTipoPagamento(tipo) {
   return map[tipo] || tipo
 }
 function statusLabel(status) {
-  const map = { em_aberto: 'Em Aberto', pago: 'Pago', parcial: 'Parcial', atrasado: 'Atrasado', fechado: 'Fechado' }
+  const map = { em_aberto: 'Em Aberto', pago: 'Pago', parcial: 'Parcial', atrasado: 'Atrasado', fechado: 'Fechado · A pagar' }
   return map[status] || 'Desconhecido'
 }
 function ultimoPagamentoTipo(pacote) {
@@ -223,9 +227,18 @@ const resumoLinhas = computed(() => {
   return linhas
 })
 
-// Um bloco por pacote, mais recente primeiro
+// Data de referência do pacote: o primeiro banho (é o mês exibido no bloco);
+// sem banhos, a data de criação.
+function dataReferencia(pacote) {
+  const datas = (pacote.agendamentos || []).map(ag => ag.data_banho).filter(Boolean).sort()
+  return datas.length ? new Date(datas[0] + 'T00:00:00') : new Date(pacote.criado_em)
+}
+
+// Um bloco por pacote, do mais novo para o mais antigo (pelo mês dos banhos)
 const blocos = computed(() => {
-  const ordenados = [...pacotes.value].sort((a, b) => new Date(b.criado_em) - new Date(a.criado_em))
+  const ordenados = [...pacotes.value].sort((a, b) =>
+    (dataReferencia(b) - dataReferencia(a)) || (new Date(b.criado_em) - new Date(a.criado_em))
+  )
   return ordenados.map(pacote => {
     const agendamentosOrdenados = [...(pacote.agendamentos || [])].sort(
       (a, b) => new Date(a.data_banho) - new Date(b.data_banho)
@@ -551,7 +564,7 @@ onMounted(carregarTudo)
 .status-pago       { background: var(--verde-bg); color: var(--verde); }
 .status-parcial    { background: #fef0e0; color: #8b5e00; }
 .status-atrasado   { background: #fdeaea; color: #b94040; }
-.status-fechado    { background: #e0e0e0; color: #424242; }
+.status-fechado    { background: #e6edf7; color: #2f4f7f; }
 
 .pago-info { font-size: 0.78rem; color: var(--text-muted); }
 
