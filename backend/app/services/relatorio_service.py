@@ -281,7 +281,7 @@ class RelatorioService:
                 "cliente": a.cliente_nome_avulso or "",
                 "pet": a.pet_nome_avulso or "",
                 "descricao": f"Banho avulso de {a.data_banho.strftime('%d/%m/%Y')}",
-                "forma": None,
+                "forma": a.forma_pagamento_avulso,
                 "valor": round(a.valor_avulso or 0.0, 2),
                 "pacote_id": None,
                 "_ordem": a.id,

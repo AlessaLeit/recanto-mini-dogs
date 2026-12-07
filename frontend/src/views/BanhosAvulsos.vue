@@ -137,12 +137,15 @@
                 type="button"
                 class="pagamento-pill"
                 :class="ag.pago_avulso ? 'pago' : 'a-pagar'"
-                :title="ag.pago_avulso ? 'Clique para marcar como a pagar' : 'Clique para marcar como pago'"
-                @click="mudarPagamento(ag, !ag.pago_avulso)"
+                :title="ag.pago_avulso ? 'Clique para corrigir ou desmarcar o pagamento' : 'Clique para registrar o pagamento'"
+                @click="abrirPagamento(ag)"
               >
                 <Icone :nome="ag.pago_avulso ? 'check' : 'dinheiro'" />
                 {{ ag.pago_avulso ? 'Pago' : 'A pagar' }}
               </button>
+              <div v-if="ag.pago_avulso && (ag.forma_pagamento_avulso || ag.pago_avulso_em)" class="sub pagamento-detalhe">
+                {{ [rotuloForma(ag.forma_pagamento_avulso), formatarDataCurta(ag.pago_avulso_em)].filter(Boolean).join(' · ') }}
+              </div>
             </td>
             <td class="col-acoes">
               <button @click="abrirEdicao(ag)" class="btn-acao btn-acao-editar" title="Editar" aria-label="Editar"><Icone nome="editar" /></button>
@@ -192,6 +195,42 @@
               {{ salvandoEdicao ? 'Salvando...' : 'Salvar' }}
             </button>
           </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Modal Pagamento -->
+    <div class="modal-overlay" v-if="pagando" @click="pagando = null">
+      <div class="modal" @click.stop role="dialog" aria-labelledby="titulo-pagamento">
+        <h3 class="modal-title" id="titulo-pagamento">{{ pagando.jaPago ? 'Pagamento do banho' : 'Registrar pagamento' }}</h3>
+        <p class="modal-info">
+          <strong>{{ pagando.ag.pet_nome_avulso }}</strong> ({{ pagando.ag.cliente_nome_avulso }}) —
+          banho de {{ formatarData(pagando.ag.data_banho) }} ·
+          <strong>R$ {{ formatarValor(pagando.ag.valor_avulso) }}</strong>
+        </p>
+        <form @submit.prevent="salvarPagamento" class="form-pagamento">
+          <div class="form-group">
+            <span class="rotulo-campo" id="rotulo-forma">Forma de pagamento</span>
+            <div class="formas" role="radiogroup" aria-labelledby="rotulo-forma">
+              <label v-for="f in FORMAS" :key="f.valor" class="forma-opcao" :class="{ ativa: pagando.forma === f.valor }">
+                <input type="radio" name="forma-avulso" :value="f.valor" v-model="pagando.forma" />
+                {{ f.rotulo }}
+              </label>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="pag-data">Data do pagamento</label>
+            <input id="pag-data" v-model="pagando.data" type="date" required />
+          </div>
+          <div class="modal-actions">
+            <button type="button" @click="pagando = null" class="btn btn-cancelar">Cancelar</button>
+            <button type="submit" class="btn btn-primario" :disabled="salvandoPagamento">
+              {{ salvandoPagamento ? 'Salvando...' : (pagando.jaPago ? 'Salvar' : 'Confirmar pago') }}
+            </button>
+          </div>
+          <button v-if="pagando.jaPago" type="button" class="btn-desmarcar" :disabled="salvandoPagamento" @click="desmarcarPagamento">
+            Desmarcar: voltar para "A pagar"
+          </button>
         </form>
       </div>
     </div>
@@ -329,12 +368,65 @@ async function mudarStatus(ag, novoStatus) {
   }
 }
 
-async function mudarPagamento(ag, pago) {
+const FORMAS = [
+  { valor: 'pix', rotulo: 'Pix' },
+  { valor: 'dinheiro', rotulo: 'Dinheiro' },
+  { valor: 'cartao_debito', rotulo: 'Débito' },
+  { valor: 'cartao_credito', rotulo: 'Crédito' },
+  { valor: 'outro', rotulo: 'Outro' },
+]
+function formatarDataCurta(data) {
+  if (!data) return ''
+  const [, m, d] = String(data).slice(0, 10).split('-')
+  return `${d}/${m}`
+}
+function rotuloForma(forma) {
+  return FORMAS.find(f => f.valor === forma)?.rotulo || ''
+}
+
+// Pagamento do avulso: escolhe forma e dia (para o caixa do mês). Clicar em
+// "Pago" reabre a janela para corrigir ou desmarcar.
+const pagando = ref(null)
+const salvandoPagamento = ref(false)
+
+function abrirPagamento(ag) {
+  pagando.value = {
+    ag,
+    jaPago: !!ag.pago_avulso,
+    forma: ag.forma_pagamento_avulso || 'pix',
+    data: ag.pago_avulso_em ? String(ag.pago_avulso_em).slice(0, 10) : hojeLocal(),
+  }
+}
+
+async function salvarPagamento() {
+  const p = pagando.value
+  if (!p) return
+  salvandoPagamento.value = true
   try {
-    await agendamentosStore.atualizarAvulso(ag.id, { pago_avulso: pago })
-    ag.pago_avulso = pago
+    await agendamentosStore.atualizarAvulso(p.ag.id, {
+      pago_avulso: true,
+      forma_pagamento_avulso: p.forma,
+      pago_avulso_em: p.data,
+    })
+    pagando.value = null
   } catch (err) {
-    alert('Erro ao atualizar pagamento: ' + mensagemErro(err))
+    alert('Erro ao registrar pagamento: ' + mensagemErro(err))
+  } finally {
+    salvandoPagamento.value = false
+  }
+}
+
+async function desmarcarPagamento() {
+  const p = pagando.value
+  if (!p) return
+  salvandoPagamento.value = true
+  try {
+    await agendamentosStore.atualizarAvulso(p.ag.id, { pago_avulso: false })
+    pagando.value = null
+  } catch (err) {
+    alert('Erro ao desmarcar pagamento: ' + mensagemErro(err))
+  } finally {
+    salvandoPagamento.value = false
   }
 }
 
@@ -516,6 +608,25 @@ onMounted(carregar)
 .aviso-pill small { font-weight: 700; opacity: 0.85; }
 .aviso-pill:hover { filter: brightness(0.96); }
 .valor-zero { color: #b94040; font-weight: 700; }
+
+/* MODAL DE PAGAMENTO */
+.form-pagamento .form-group { margin-bottom: 1rem; }
+.rotulo-campo { display: block; margin-bottom: 0.4rem; font-weight: 700; font-size: 0.88rem; color: var(--marrom); }
+.formas { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.forma-opcao {
+  display: inline-flex; align-items: center; padding: 0.5rem 0.9rem; min-height: 40px; box-sizing: border-box;
+  border: 2px solid var(--creme-escuro); border-radius: 999px; background: var(--creme);
+  font-weight: 700; font-size: 0.9rem; color: var(--marrom); cursor: pointer;
+}
+.forma-opcao input { position: absolute; opacity: 0; pointer-events: none; }
+.forma-opcao.ativa { background: var(--verde-bg); border-color: var(--verde); color: var(--verde); }
+.forma-opcao:focus-within { outline: 2px solid var(--dourado); outline-offset: 2px; }
+.pagamento-detalhe { margin-top: 3px; padding-left: 0.4rem; }
+.btn-desmarcar {
+  display: block; width: 100%; margin-top: 0.8rem; padding: 0.55rem; border: none; background: none;
+  color: #b94040; font-weight: 700; font-size: 0.88rem; cursor: pointer; text-decoration: underline;
+}
+.btn-desmarcar:disabled { opacity: 0.6; cursor: not-allowed; }
 
 /* FILTROS E RESUMO */
 .filtros { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.9rem; }

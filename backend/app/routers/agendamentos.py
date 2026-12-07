@@ -71,6 +71,7 @@ def criar_banho_avulso(dados: AgendamentoAvulsoCreate, db: Session = Depends(get
         valor_avulso=dados.valor_avulso,
         pago_avulso=dados.pago_avulso,
         pago_avulso_em=date.today() if dados.pago_avulso else None,
+        forma_pagamento_avulso=dados.forma_pagamento_avulso if dados.pago_avulso else None,
         extras={"info": dados.observacao or "", "valor_extra": 0}
     )
     db.add(db_ag)
@@ -186,7 +187,8 @@ def atualizar_agendamento(
     if avisado is not None:
         db_ag.avisado_em = datetime.now(timezone.utc).replace(tzinfo=None) if avisado else None
 
-    campos_avulso = {"pet_nome_avulso", "cliente_nome_avulso", "valor_avulso", "data_banho"}
+    campos_avulso = {"pet_nome_avulso", "cliente_nome_avulso", "valor_avulso", "data_banho",
+                     "forma_pagamento_avulso", "pago_avulso_em"}
     for campo in campos_avulso:
         if campo in update_dict and update_dict[campo] is None:
             update_dict.pop(campo)  # null não apaga um campo obrigatório
@@ -211,12 +213,22 @@ def atualizar_agendamento(
         if "presencas" not in update_dict["extras"] and db_ag.presencas:
             update_dict["extras"] = {**update_dict["extras"], "presencas": db_ag.presencas}
 
-    # Guarda o dia em que o avulso foi marcado como pago (caixa do mês)
-    if "pago_avulso" in update_dict and update_dict["pago_avulso"] is not None:
-        if update_dict["pago_avulso"] and not db_ag.pago_avulso:
-            db_ag.pago_avulso_em = date.today()
-        elif not update_dict["pago_avulso"]:
-            db_ag.pago_avulso_em = None
+    # Dia e forma do pagamento do avulso (caixa do mês)
+    pago = update_dict.pop("pago_avulso", None)
+    forma = update_dict.pop("forma_pagamento_avulso", None)
+    pago_em = update_dict.pop("pago_avulso_em", None)
+    if pago is False:
+        db_ag.pago_avulso = False
+        db_ag.pago_avulso_em = None
+        db_ag.forma_pagamento_avulso = None
+    elif pago or db_ag.pago_avulso:
+        if pago and not db_ag.pago_avulso:
+            db_ag.pago_avulso = True
+            db_ag.pago_avulso_em = pago_em or date.today()
+        elif pago_em:
+            db_ag.pago_avulso_em = pago_em
+        if forma:
+            db_ag.forma_pagamento_avulso = forma
 
     for field, value in update_dict.items():
         setattr(db_ag, field, value)

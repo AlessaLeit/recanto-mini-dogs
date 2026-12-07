@@ -121,6 +121,7 @@ def ensure_schema_upgrades() -> None:
             ("pago_avulso", "BOOLEAN DEFAULT FALSE"),
             ("avisado_em", "TIMESTAMP"),
             ("pago_avulso_em", "DATE"),
+            ("forma_pagamento_avulso", "VARCHAR(20)"),
         ],
         "creditos_cliente": [("origem", "VARCHAR(20)")],
         "cachorros": [("criado_em", "TIMESTAMP DEFAULT CURRENT_TIMESTAMP")],

@@ -110,7 +110,7 @@
                 <div class="forma-trilho"><div class="forma-barra" :class="'forma-' + f.forma" :style="{ width: percentualForma(f) + '%' }"></div></div>
               </div>
               <p v-if="caixa.por_forma.some(f => f.forma === 'nao_informada')" class="caixa-dica">
-                "Não informada": banho avulso não guarda a forma de pagamento.
+                "Não informada": banho avulso marcado como pago antes de existir a escolha da forma.
               </p>
             </div>
           </div>

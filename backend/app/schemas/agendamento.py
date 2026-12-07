@@ -5,6 +5,9 @@ from pydantic import BaseModel, Field, ConfigDict, field_validator
 from typing import Optional, Literal, Dict, Any
 from datetime import date, datetime
 
+
+FormaPagamento = Literal["pix", "dinheiro", "cartao_debito", "cartao_credito", "outro"]
+
 class AgendamentoBase(BaseModel):
     "Schema base para agendamento"
     data_banho: date = Field(..., description="Data do agendamento")
@@ -52,6 +55,7 @@ class AgendamentoAvulsoCreate(BaseModel):
     valor_avulso: float = Field(..., ge=0, description="Valor cobrado pelo banho avulso")
     observacao: Optional[str] = Field(default=None, description="Ex: Tosa higiênica (deixe em branco se for só banho)")
     pago_avulso: bool = Field(default=False, description="Se o banho avulso já foi pago")
+    forma_pagamento_avulso: Optional[FormaPagamento] = Field(default=None, description="Forma de pagamento, se já pago")
 
     model_config = ConfigDict(
         json_schema_extra={
@@ -73,6 +77,10 @@ class AgendamentoUpdate(BaseModel):
     turno: Optional[Literal["manha", "tarde"]] = None
     extras: Optional[Dict[str, Any]] = None
     pago_avulso: Optional[bool] = None
+    # Forma e dia do pagamento do avulso (para o caixa do mês). Ao marcar como
+    # pago sem informar o dia, vale hoje; ao desmarcar, os dois são apagados.
+    forma_pagamento_avulso: Optional[FormaPagamento] = None
+    pago_avulso_em: Optional[date] = None
     # true marca agora como avisado que o cachorro está pronto; false desfaz.
     avisado: Optional[bool] = None
     # Campos só de banho avulso (sem pacote): permitem corrigir um registro
@@ -105,6 +113,8 @@ class AgendamentoResponse(AgendamentoBase):
     cliente_nome_avulso: Optional[str] = None
     valor_avulso: Optional[float] = None
     pago_avulso: bool = False
+    pago_avulso_em: Optional[date] = None
+    forma_pagamento_avulso: Optional[str] = None
     avisado_em: Optional[datetime] = None
     presencas: Dict[str, str] = Field(default_factory=dict)
     valor_banho_dia: float = 0.0

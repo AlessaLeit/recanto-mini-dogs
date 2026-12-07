@@ -1079,3 +1079,39 @@ def test_caixa_do_mes_conta_avulso_no_dia_em_que_foi_pago():
 
     client.put(f"/api/v1/agendamentos/{av['id']}", json={"pago_avulso": False})
     assert _relatorio(hoje.year, hoje.month)["caixa"]["total"] == antes
+
+
+def test_banho_avulso_guarda_forma_e_dia_do_pagamento():
+    av = client.post("/api/v1/agendamentos/avulso", json={
+        "pet_nome_avulso": "Forma", "cliente_nome_avulso": "Teste Forma",
+        "data_banho": "2029-07-02", "valor_avulso": 80}).json()
+    url = f"/api/v1/agendamentos/{av['id']}"
+
+    r = client.put(url, json={"pago_avulso": True, "forma_pagamento_avulso": "dinheiro", "pago_avulso_em": "2029-07-05"})
+    assert r.status_code == 200, r.text
+    ag = r.json()
+    assert ag["pago_avulso"] is True and ag["forma_pagamento_avulso"] == "dinheiro" and ag["pago_avulso_em"] == "2029-07-05"
+
+    caixa = _relatorio(2029, 7)["caixa"]
+    lanc = [l for l in caixa["lancamentos"] if l["pet"] == "Forma"]
+    assert lanc == [{"data": "2029-07-05", "tipo": "avulso", "cliente": "Teste Forma", "pet": "Forma",
+                     "descricao": "Banho avulso de 02/07/2029", "forma": "dinheiro", "valor": 80, "pacote_id": None}]
+
+    # Corrige a forma sem desmarcar
+    ag = client.put(url, json={"forma_pagamento_avulso": "pix"}).json()
+    assert ag["forma_pagamento_avulso"] == "pix" and ag["pago_avulso_em"] == "2029-07-05"
+
+    # Forma inválida é recusada
+    assert client.put(url, json={"forma_pagamento_avulso": "cheque"}).status_code == 422
+
+    # Desmarcar apaga forma e dia
+    ag = client.put(url, json={"pago_avulso": False}).json()
+    assert ag["pago_avulso"] is False and ag["forma_pagamento_avulso"] is None and ag["pago_avulso_em"] is None
+    assert not [l for l in _relatorio(2029, 7)["caixa"]["lancamentos"] if l["pet"] == "Forma"]
+
+
+def test_forma_de_pagamento_avulso_nao_vale_para_banho_de_pacote():
+    c, d, p = _cliente_pet_pacote()
+    ag = client.get(f"/api/v1/pacotes/{p['id']}/agendamentos").json()[0]
+    r = client.put(f"/api/v1/agendamentos/{ag['id']}", json={"forma_pagamento_avulso": "pix"})
+    assert r.status_code == 400
