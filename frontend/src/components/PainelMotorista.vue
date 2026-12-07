@@ -42,7 +42,10 @@
               >
                 <Icone :nome="iconeStatus(pet.status)" />
                 {{ pet.nome }}
-                <Icone v-if="pet.ag.extras?.info" nome="nota" class="pet-nota" title="Tem observação" />
+                <span v-if="temTosa(pet.ag.extras?.info)" class="pet-tosa" title="Tem tosa">
+                  <Icone nome="tesoura" />
+                </span>
+                <Icone v-else-if="pet.ag.extras?.info" nome="nota" class="pet-nota" title="Tem observação" />
               </button>
             </div>
           </li>
@@ -103,6 +106,7 @@ import Icone from './Icone.vue'
 import { agendamentosApi } from '../api/agendamentos.js'
 import { hojeLocal, formatarDataBR } from '../utils/data.js'
 import { iconeStatus } from '../utils/status.js'
+import { temTosa } from '../utils/observacao.js'
 
 const props = defineProps({
   dataInicial: { type: String, default: null },
@@ -591,6 +595,26 @@ onBeforeUnmount(() => {
 .escolha-op:disabled {
   opacity: 0.6;
   cursor: wait;
+}
+.pet-tosa {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--marrom);
+  color: var(--dourado-claro);
+  text-decoration: none;
+  flex: 0 0 auto;
+}
+.pet .pet-tosa :deep(svg) {
+  width: 20px;
+  height: 20px;
+}
+.pet.st-concluido .pet-tosa,
+.pet.st-faltou .pet-tosa {
+  opacity: 0.6;
 }
 .pet-nota {
   opacity: 0.7;

@@ -89,7 +89,12 @@
               >
                 <div class="ag-header">
                   <div>
-                    <h4 class="ag-pet">{{ entry.ag.pet_nome }}</h4>
+                    <h4 class="ag-pet">
+                      {{ entry.ag.pet_nome }}
+                      <span v-if="temTosa(entry.ag.extras?.info)" class="tag-tosa" title="Tem tosa">
+                        <Icone nome="tesoura" /> Tosa
+                      </span>
+                    </h4>
                     <p class="ag-cliente">{{ entry.ag.cliente_nome }}</p>
                   </div>
                   <span class="status-badge" :class="`status-${entry.ag.status_presenca}`">
@@ -261,6 +266,7 @@ import { iconeStatus, rotuloStatus } from '../utils/status.js'
 import CalendarioMes from '../components/CalendarioMes.vue'
 import PagamentoForm from '../components/PagamentoForm.vue'
 import PainelMotorista from '../components/PainelMotorista.vue'
+import { temTosa } from '../utils/observacao.js'
 import { useAgendamentosStore } from '../stores/agendamentos.js'
 import { hojeLocal, formatarDataBR as formatarData } from '../utils/data.js'
 
@@ -807,6 +813,13 @@ onMounted(async () => {
 .ag-card.faltou    { border-left-color: #b94040; background: #fdf0f0; }
 .ag-header { display: flex; justify-content: space-between; align-items: flex-start; }
 .ag-pet { font-size: 1rem; font-weight: 800; color: var(--marrom); margin: 0; }
+.tag-tosa {
+  display: inline-flex; align-items: center; gap: 3px;
+  margin-left: 6px; padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--marrom); color: var(--dourado-claro);
+  font-size: 0.7rem; font-weight: 700; vertical-align: middle;
+}
 .ag-cliente { color: var(--text-muted); font-size: 0.85rem; margin: 2px 0 0; }
 
 .status-badge {
