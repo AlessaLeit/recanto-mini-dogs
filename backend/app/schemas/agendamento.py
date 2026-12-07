@@ -73,6 +73,12 @@ class AgendamentoUpdate(BaseModel):
     turno: Optional[Literal["manha", "tarde"]] = None
     extras: Optional[Dict[str, Any]] = None
     pago_avulso: Optional[bool] = None
+    # Campos só de banho avulso (sem pacote): permitem corrigir um registro
+    # digitado errado sem precisar excluir e lançar de novo.
+    pet_nome_avulso: Optional[str] = Field(default=None, min_length=1)
+    cliente_nome_avulso: Optional[str] = Field(default=None, min_length=1)
+    valor_avulso: Optional[float] = Field(default=None, ge=0)
+    data_banho: Optional[date] = None
     presencas: Optional[Dict[str, Literal["pendente", "concluido", "faltou"]]] = Field(
         default=None,
         description="Status por cachorro (id -> status) em pacotes multi-cachorro; "

@@ -735,3 +735,41 @@ def test_pagamento_adiantado_valida_valor_e_cliente():
     assert client.post("/api/v1/creditos/", json={"cliente_id": c["id"], "valor": 0}).status_code == 422
     assert client.post("/api/v1/creditos/", json={"cliente_id": c["id"], "valor": -5}).status_code == 422
     assert client.post("/api/v1/creditos/", json={"cliente_id": 99999, "valor": 50}).status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# Banho avulso: edição de nome, valor e data
+# ---------------------------------------------------------------------------
+
+def test_banho_avulso_permite_corrigir_nome_valor_e_data():
+    av = client.post("/api/v1/agendamentos/avulso", json={
+        "pet_nome_avulso": "Nina", "cliente_nome_avulso": "Paula",
+        "data_banho": "2026-12-04", "valor_avulso": 0}).json()
+    r = client.put(f"/api/v1/agendamentos/{av['id']}", json={
+        "pet_nome_avulso": "  Nina Maria ", "cliente_nome_avulso": "Paula Souza",
+        "valor_avulso": 65.5, "data_banho": "2026-12-05", "turno": "tarde",
+        "extras": {"info": "Tosa higiênica"}})
+    assert r.status_code == 200, r.text
+    lista = client.get("/api/v1/agendamentos/avulsos").json()
+    editado = next(a for a in lista if a["id"] == av["id"])
+    assert editado["pet_nome_avulso"] == "Nina Maria"
+    assert editado["cliente_nome_avulso"] == "Paula Souza"
+    assert editado["valor_avulso"] == 65.5
+    assert editado["data_banho"] == "2026-12-05"
+    assert editado["turno"] == "tarde"
+    assert editado["extras"]["info"] == "Tosa higiênica"
+
+
+def test_banho_avulso_recusa_nome_vazio_e_valor_negativo():
+    av = client.post("/api/v1/agendamentos/avulso", json={
+        "pet_nome_avulso": "Nina", "cliente_nome_avulso": "Paula",
+        "data_banho": "2026-12-04", "valor_avulso": 50}).json()
+    assert client.put(f"/api/v1/agendamentos/{av['id']}", json={"pet_nome_avulso": "   "}).status_code == 400
+    assert client.put(f"/api/v1/agendamentos/{av['id']}", json={"valor_avulso": -1}).status_code == 422
+
+
+def test_agendamento_de_pacote_nao_aceita_campos_de_avulso():
+    _, _, p = _cliente_pet_pacote()
+    ag = client.get(f"/api/v1/pacotes/{p['id']}/agendamentos").json()[0]
+    r = client.put(f"/api/v1/agendamentos/{ag['id']}", json={"valor_avulso": 10})
+    assert r.status_code == 400

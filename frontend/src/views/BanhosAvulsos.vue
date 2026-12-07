@@ -28,7 +28,7 @@
         </div>
         <div class="form-group">
           <label for="av-valor">Valor (R$)</label>
-          <input id="av-valor" v-model.number="form.valor_avulso" type="number" step="0.01" min="0" required />
+          <input id="av-valor" v-model.number="form.valor_avulso" type="number" step="0.01" min="0" placeholder="Ex: 60,00" required />
         </div>
         <div class="form-group form-group-wide">
           <label for="av-obs">Observação</label>
@@ -44,8 +44,34 @@
 
     <div class="lista-card">
       <div class="card-title"><span class="card-title-bar"></span>Banhos Avulsos Registrados</div>
+
+      <div class="filtros" v-if="avulsos.length">
+        <div class="busca">
+          <Icone nome="busca" class="busca-icone" />
+          <input v-model="busca" type="text" placeholder="Buscar por cachorro ou cliente..." aria-label="Buscar banho avulso por cachorro ou cliente" />
+          <button v-if="busca" class="busca-limpar" @click="busca = ''" aria-label="Limpar busca"><Icone nome="fechar" /></button>
+        </div>
+        <select v-model="filtroMes" aria-label="Filtrar por mês">
+          <option value="">Todos os meses</option>
+          <option v-for="m in mesesDisponiveis" :key="m.chave" :value="m.chave">{{ m.rotulo }}</option>
+        </select>
+        <select v-model="filtroPagamento" aria-label="Filtrar por pagamento">
+          <option value="todos">Todos os pagamentos</option>
+          <option value="a_pagar">A pagar</option>
+          <option value="pagos">Pagos</option>
+        </select>
+      </div>
+
+      <div class="resumo" v-if="avulsos.length && filtrados.length">
+        <span><strong>{{ filtrados.length }}</strong> {{ filtrados.length === 1 ? 'banho' : 'banhos' }}</span>
+        <span>Total <strong>R$ {{ formatarValor(resumo.total) }}</strong></span>
+        <span class="resumo-pago">Recebido <strong>R$ {{ formatarValor(resumo.recebido) }}</strong></span>
+        <span class="resumo-aberto" v-if="resumo.aReceber > 0">A receber <strong>R$ {{ formatarValor(resumo.aReceber) }}</strong></span>
+      </div>
+
       <div v-if="loading" class="empty-state">Carregando...</div>
       <div v-else-if="avulsos.length === 0" class="empty-state">Nenhum banho avulso registrado ainda.</div>
+      <div v-else-if="filtrados.length === 0" class="empty-state">Nenhum banho avulso encontrado com esses filtros.</div>
       <table v-else class="avulsos-table">
         <thead>
           <tr>
@@ -60,14 +86,14 @@
           </tr>
         </thead>
         <tbody>
-          <tr v-for="ag in avulsos" :key="ag.id">
+          <tr v-for="ag in filtrados" :key="ag.id">
             <td>
               <strong>{{ ag.pet_nome_avulso }}</strong>
               <div class="sub">{{ ag.cliente_nome_avulso }}</div>
             </td>
             <td>{{ formatarData(ag.data_banho) }}</td>
             <td>{{ ag.turno === 'tarde' ? 'Tarde' : 'Manhã' }}</td>
-            <td>R$ {{ formatarValor(ag.valor_avulso) }}</td>
+            <td :class="{ 'valor-zero': !ag.valor_avulso }">R$ {{ formatarValor(ag.valor_avulso) }}</td>
             <td class="col-obs">{{ ag.extras?.info || '-' }}</td>
             <td>
               <span class="status-select-wrap" :class="ag.status_presenca">
@@ -87,21 +113,66 @@
               </span>
             </td>
             <td>
-              <label class="pagamento-check">
-                <input
-                  type="checkbox"
-                  :checked="ag.pago_avulso"
-                  @change="mudarPagamento(ag, $event.target.checked)"
-                />
-                {{ ag.pago_avulso ? 'Pago' : 'Pendente' }}
-              </label>
+              <button
+                type="button"
+                class="pagamento-pill"
+                :class="ag.pago_avulso ? 'pago' : 'a-pagar'"
+                :title="ag.pago_avulso ? 'Clique para marcar como a pagar' : 'Clique para marcar como pago'"
+                @click="mudarPagamento(ag, !ag.pago_avulso)"
+              >
+                <Icone :nome="ag.pago_avulso ? 'check' : 'dinheiro'" />
+                {{ ag.pago_avulso ? 'Pago' : 'A pagar' }}
+              </button>
             </td>
-            <td>
+            <td class="col-acoes">
+              <button @click="abrirEdicao(ag)" class="btn-acao btn-acao-editar" title="Editar" aria-label="Editar"><Icone nome="editar" /></button>
               <button @click="confirmarRemover(ag)" class="btn-acao btn-acao-perigo" title="Excluir" aria-label="Excluir"><Icone nome="lixeira" /></button>
             </td>
           </tr>
         </tbody>
       </table>
+    </div>
+
+    <!-- Modal Editar -->
+    <div class="modal-overlay" v-if="editando" @click="editando = null">
+      <div class="modal modal-editar" @click.stop>
+        <h3 class="modal-title">Editar Banho Avulso</h3>
+        <form @submit.prevent="salvarEdicao" class="form-editar">
+          <div class="form-group">
+            <label for="ed-cachorro">Nome do Cachorro</label>
+            <input id="ed-cachorro" v-model="editando.pet_nome_avulso" required />
+          </div>
+          <div class="form-group">
+            <label for="ed-cliente">Nome do Cliente</label>
+            <input id="ed-cliente" v-model="editando.cliente_nome_avulso" required />
+          </div>
+          <div class="form-group">
+            <label for="ed-data">Data do Banho</label>
+            <input id="ed-data" v-model="editando.data_banho" type="date" required />
+          </div>
+          <div class="form-group">
+            <label for="ed-turno">Turno</label>
+            <select id="ed-turno" v-model="editando.turno">
+              <option value="manha">Manhã</option>
+              <option value="tarde">Tarde</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="ed-valor">Valor (R$)</label>
+            <input id="ed-valor" v-model.number="editando.valor_avulso" type="number" step="0.01" min="0" required />
+          </div>
+          <div class="form-group">
+            <label for="ed-obs">Observação</label>
+            <input id="ed-obs" v-model="editando.observacao" placeholder="Deixe em branco se for só banho" />
+          </div>
+          <div class="modal-actions">
+            <button type="button" @click="editando = null" class="btn btn-cancelar">Cancelar</button>
+            <button type="submit" class="btn btn-primario" :disabled="salvandoEdicao">
+              {{ salvandoEdicao ? 'Salvando...' : 'Salvar' }}
+            </button>
+          </div>
+        </form>
+      </div>
     </div>
 
     <!-- Modal Confirmar Exclusão -->
@@ -125,7 +196,7 @@
 import { formatarValor } from '../utils/valor.js'
 import Icone from '../components/Icone.vue'
 import { iconeStatus } from '../utils/status.js'
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useAgendamentosStore } from '../stores/agendamentos.js'
 import { storeToRefs } from 'pinia'
 import { hojeLocal } from '../utils/data.js'
@@ -136,6 +207,51 @@ const { avulsos } = storeToRefs(agendamentosStore)
 const loading = ref(false)
 const salvando = ref(false)
 const removendo = ref(null)
+const editando = ref(null)
+const salvandoEdicao = ref(false)
+
+// ── Busca e filtros da lista ──
+const busca = ref('')
+const filtroMes = ref('')
+const filtroPagamento = ref('todos')
+const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho',
+  'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro']
+const normalizar = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
+const mesesDisponiveis = computed(() => {
+  const chaves = [...new Set(avulsos.value.map(a => String(a.data_banho || '').slice(0, 7)).filter(Boolean))]
+  return chaves.sort().reverse().map(chave => {
+    const [ano, mes] = chave.split('-').map(Number)
+    return { chave, rotulo: `${MESES[mes - 1]}/${ano}` }
+  })
+})
+
+const filtrados = computed(() => {
+  const termo = normalizar(busca.value.trim())
+  return avulsos.value.filter(a => {
+    if (termo && !normalizar(`${a.pet_nome_avulso} ${a.cliente_nome_avulso}`).includes(termo)) return false
+    if (filtroMes.value && !String(a.data_banho || '').startsWith(filtroMes.value)) return false
+    if (filtroPagamento.value === 'pagos' && !a.pago_avulso) return false
+    if (filtroPagamento.value === 'a_pagar' && a.pago_avulso) return false
+    return true
+  })
+})
+
+// Banho em que o cachorro faltou não é cobrado, então fica fora dos totais.
+const resumo = computed(() => {
+  let total = 0, recebido = 0
+  for (const a of filtrados.value) {
+    if (a.status_presenca === 'faltou') continue
+    const valor = Number(a.valor_avulso) || 0
+    total += valor
+    if (a.pago_avulso) recebido += valor
+  }
+  return { total, recebido, aReceber: total - recebido }
+})
+
+function mensagemErro(err) {
+  return err.response?.data?.detail || err.message || err
+}
 
 function formDefault() {
   return {
@@ -143,7 +259,7 @@ function formDefault() {
     cliente_nome_avulso: '',
     data_banho: hojeLocal(),
     turno: 'manha',
-    valor_avulso: 0,
+    valor_avulso: null,
     observacao: ''
   }
 }
@@ -166,6 +282,8 @@ async function carregar() {
 }
 
 async function registrar() {
+  if (!(Number(form.value.valor_avulso) > 0) &&
+      !confirm('O valor está R$ 0,00. Registrar o banho sem valor mesmo assim?')) return
   salvando.value = true
   try {
     await agendamentosStore.criarAvulso({ ...form.value })
@@ -183,7 +301,7 @@ async function mudarStatus(ag, novoStatus) {
     await agendamentosStore.atualizarAvulso(ag.id, { status_presenca: novoStatus })
     ag.status_presenca = novoStatus
   } catch (err) {
-    alert('Erro ao atualizar status: ' + err.message)
+    alert('Erro ao atualizar status: ' + mensagemErro(err))
   }
 }
 
@@ -192,7 +310,43 @@ async function mudarPagamento(ag, pago) {
     await agendamentosStore.atualizarAvulso(ag.id, { pago_avulso: pago })
     ag.pago_avulso = pago
   } catch (err) {
-    alert('Erro ao atualizar pagamento: ' + err.message)
+    alert('Erro ao atualizar pagamento: ' + mensagemErro(err))
+  }
+}
+
+function abrirEdicao(ag) {
+  editando.value = {
+    id: ag.id,
+    pet_nome_avulso: ag.pet_nome_avulso || '',
+    cliente_nome_avulso: ag.cliente_nome_avulso || '',
+    data_banho: String(ag.data_banho || '').slice(0, 10),
+    turno: ag.turno || 'manha',
+    valor_avulso: Number(ag.valor_avulso) || 0,
+    observacao: ag.extras?.info || '',
+    extras: ag.extras || {}
+  }
+}
+
+async function salvarEdicao() {
+  const e = editando.value
+  if (!e) return
+  if (!(Number(e.valor_avulso) > 0) &&
+      !confirm('O valor está R$ 0,00. Salvar o banho sem valor mesmo assim?')) return
+  salvandoEdicao.value = true
+  try {
+    await agendamentosStore.atualizarAvulso(e.id, {
+      pet_nome_avulso: e.pet_nome_avulso,
+      cliente_nome_avulso: e.cliente_nome_avulso,
+      data_banho: e.data_banho,
+      turno: e.turno,
+      valor_avulso: e.valor_avulso,
+      extras: { ...e.extras, info: e.observacao.trim() }
+    })
+    editando.value = null
+  } catch (err) {
+    alert('Erro ao salvar: ' + mensagemErro(err))
+  } finally {
+    salvandoEdicao.value = false
   }
 }
 
@@ -206,7 +360,7 @@ async function executarRemover() {
     await agendamentosStore.deletarAvulso(removendo.value.id)
     removendo.value = null
   } catch (err) {
-    alert('Erro ao excluir: ' + err.message)
+    alert('Erro ao excluir: ' + mensagemErro(err))
   }
 }
 
@@ -299,12 +453,51 @@ onMounted(carregar)
 .status-select.concluido { color: var(--verde); border-color: var(--verde); }
 .status-select.faltou    { color: #b94040; border-color: #f5c0c0; }
 
-.pagamento-check {
-  display: flex; align-items: center; gap: 0.4rem;
-  font-size: 0.85rem; font-weight: 700; color: var(--text-muted); cursor: pointer;
+.pagamento-pill {
+  display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap;
+  padding: 0.35rem 0.75rem; border-radius: 999px; border: 2px solid;
+  font-size: 0.82rem; font-weight: 800; cursor: pointer; transition: all 0.15s;
 }
-.pagamento-check input[type="checkbox"] { width: auto; margin: 0; cursor: pointer; }
-.pagamento-check:has(input:checked) { color: var(--verde); }
+.pagamento-pill.pago    { background: var(--verde-bg); color: var(--verde); border-color: var(--verde); }
+.pagamento-pill.a-pagar { background: #fff4e5; color: #8b5e00; border-color: #f0c98a; }
+.pagamento-pill:hover   { filter: brightness(0.96); }
+.valor-zero { color: #b94040; font-weight: 700; }
+
+/* FILTROS E RESUMO */
+.filtros { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.9rem; }
+.filtros select {
+  padding: 0.55rem 0.75rem; border: 2px solid var(--creme-escuro); border-radius: 7px;
+  background: var(--creme); color: var(--text); font-size: 0.9rem; font-weight: 600;
+}
+.busca { position: relative; flex: 1 1 260px; }
+.busca input {
+  width: 100%; box-sizing: border-box; padding: 0.55rem 2.2rem;
+  border: 2px solid var(--creme-escuro); border-radius: 7px; background: var(--creme);
+  font-size: 0.9rem; color: var(--text);
+}
+.busca input:focus, .filtros select:focus { border-color: var(--dourado); outline: none; }
+.busca-icone { position: absolute; left: 0.7rem; top: 50%; transform: translateY(-50%); color: var(--text-muted); }
+.busca-limpar {
+  position: absolute; right: 0.4rem; top: 50%; transform: translateY(-50%);
+  border: none; background: none; cursor: pointer; color: var(--text-muted); display: inline-flex;
+}
+.resumo {
+  display: flex; flex-wrap: wrap; gap: 0.5rem 1.4rem; align-items: center;
+  padding: 0.65rem 0.9rem; margin-bottom: 0.6rem; border-radius: 7px;
+  background: var(--creme); color: var(--text-muted); font-size: 0.88rem;
+}
+.resumo strong { color: var(--marrom); }
+.resumo-pago strong { color: var(--verde); }
+.resumo-aberto strong { color: #b94040; }
+
+.col-acoes { white-space: nowrap; }
+.col-acoes .btn-acao + .btn-acao { margin-left: 0.4rem; }
+.btn-acao-editar { background: var(--creme-escuro); color: var(--marrom); border: 1px solid #e3d6bf; }
+.btn-acao-editar:hover { background: var(--dourado-claro); }
+
+.modal-editar { max-width: 520px; max-height: 90vh; overflow-y: auto; }
+.form-editar { display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem; }
+.form-editar .modal-actions { grid-column: 1 / -1; margin-top: 0.4rem; }
 
 .btn-acao {
   border: none; padding: 0.38rem 0.7rem; border-radius: 6px; cursor: pointer;
@@ -337,6 +530,7 @@ onMounted(carregar)
 
 @media (max-width: 800px) {
   .form-grid { grid-template-columns: 1fr; }
+  .form-editar { grid-template-columns: 1fr; }
 }
 .btn-acao { display: inline-flex; align-items: center; justify-content: center; }
 </style>

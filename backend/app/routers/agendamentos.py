@@ -181,6 +181,21 @@ def atualizar_agendamento(
 
     update_dict = update_data.model_dump(exclude_unset=True)
 
+    campos_avulso = {"pet_nome_avulso", "cliente_nome_avulso", "valor_avulso", "data_banho"}
+    for campo in campos_avulso:
+        if campo in update_dict and update_dict[campo] is None:
+            update_dict.pop(campo)  # null não apaga um campo obrigatório
+    if db_ag.pacote_id is not None and campos_avulso & update_dict.keys():
+        raise HTTPException(
+            status_code=400,
+            detail="Nome, valor e data só podem ser editados aqui em banhos avulsos."
+        )
+    for campo in ("pet_nome_avulso", "cliente_nome_avulso"):
+        if update_dict.get(campo) is not None:
+            update_dict[campo] = update_dict[campo].strip()
+            if not update_dict[campo]:
+                raise HTTPException(status_code=400, detail="Informe o nome do cachorro e do cliente.")
+
     # presencas é aplicado por último: grava o status individual de cada
     # cachorro dentro de extras e recalcula o status_presenca do dia.
     presencas = update_dict.pop("presencas", None)
