@@ -4,7 +4,8 @@
       <div class="card-header-titles">
         <h3 class="cliente-pet-label">{{ nomeClientePet }}</h3>
         <p class="plano-label">
-          <span class="chip"><Icone nome="calendario" /> {{ tipoPlanoLabel }}</span>
+          <span class="chip chip-mes" v-if="mesPacote"><Icone nome="calendario" /> {{ mesPacote }}</span>
+          <span class="chip"><Icone nome="lista" /> {{ tipoPlanoLabel }}</span>
           <span class="chip"><Icone :nome="pacote.turno === 'tarde' ? 'tarde' : 'sol'" /> {{ pacote.turno === 'tarde' ? 'Tarde' : 'Manhã' }}</span>
         </p>
       </div>
@@ -30,15 +31,15 @@
         <span class="info-label"><Icone nome="relogio" /> Último Pagamento</span>
         <span class="info-val">{{ formatarData(pacote.pagamentos[pacote.pagamentos.length - 1].data_pagamento) }}</span>
       </div>
-      <div class="info-row" v-if="pacote.status_pagamento === 'parcial' || pacote.status_pagamento === 'atrasado'">
+      <div class="info-row" v-if="['parcial', 'atrasado', 'fechado'].includes(pacote.status_pagamento) && saldoDevedor > 0">
         <span class="info-label"><Icone nome="alerta" /> Saldo Devedor</span>
-        <span class="info-val" style="color: #b94040;">R$ {{ formatarValor(pacote.valor_cobrado - pacote.valor_pago) }}</span>
+        <span class="info-val" style="color: #b94040;">R$ {{ formatarValor(saldoDevedor) }}</span>
       </div>
     </div>
 
     <div class="card-actions">
       <button
-        v-if="pacote.status_pagamento === 'em_aberto' || pacote.status_pagamento === 'parcial' || pacote.status_pagamento === 'atrasado'"
+        v-if="pacote.status_pagamento !== 'pago'"
         @click="$emit('pagar', pacote)"
         class="btn btn-dourado"
       ><Icone nome="dinheiro" /> Registrar Pagamento</button>
@@ -48,6 +49,7 @@
 </template>
 
 <script setup>
+import { formatarValor } from '../utils/valor.js'
 import { computed } from 'vue'
 import Icone from './Icone.vue'
 import { formatarDataBR as formatarData } from '../utils/data.js'
@@ -59,6 +61,22 @@ const nomeClientePet = computed(() => {
   const partes = [props.pacote.cliente_nome, props.pacote.pet_nome].filter(Boolean)
   return partes.length ? partes.join(' - ') : ''
 })
+
+// Mês de referência do pacote: o do primeiro banho. Ajuda a distinguir
+// pacotes do mesmo pet (ex.: o de outubro atrasado e o de novembro em aberto).
+const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho',
+  'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro']
+const mesPacote = computed(() => {
+  const datas = (props.pacote.agendamentos || []).map(a => a.data_banho).filter(Boolean).sort()
+  const ref = datas[0] || props.pacote.data_inicio || props.pacote.criado_em
+  if (!ref) return ''
+  const [ano, mes] = String(ref).slice(0, 7).split('-').map(Number)
+  return mes ? `${MESES[mes - 1]}/${ano}` : ''
+})
+
+const saldoDevedor = computed(() =>
+  Math.max(0, (Number(props.pacote.valor_cobrado) || 0) - (Number(props.pacote.valor_pago) || 0))
+)
 
 const tipoPlanoLabel = computed(() => ({
   semanal: 'Semanal (4×/mês)',
@@ -82,7 +100,6 @@ const statusClass = computed(() => ({
   'badge-fechado':  props.pacote.status_pagamento === 'fechado'
 }))
 
-function formatarValor(valor) { return Number(valor).toFixed(2).replace('.', ',') }
 </script>
 
 <style scoped>
@@ -123,12 +140,14 @@ function formatarValor(valor) { return Number(valor).toFixed(2).replace('.', ','
 }
 .plano-label { display: flex; flex-wrap: wrap; gap: 0.4rem; font-size: 0.82rem; font-weight: 600; color: var(--text-muted); margin: 0.2rem 0 0; }
 .chip { display: inline-flex; align-items: center; gap: 0.3rem; background: var(--creme); border: 1px solid var(--creme-escuro); border-radius: 999px; padding: 2px 9px; }
+.chip-mes { background: var(--dourado-claro); border-color: var(--dourado); color: #6b4c00; }
 .info-label { display: inline-flex; align-items: center; gap: 0.45rem; }
 .info-label .icone { color: var(--dourado); }
 
 .badge {
   padding: 3px 10px; border-radius: 5px;
   font-size: 0.75rem; font-weight: 800;
+  white-space: nowrap; flex-shrink: 0;
 }
 .badge-aberto   { background: var(--dourado-claro); color: #6b4c00; }
 .badge-pago     { background: var(--verde-bg); color: var(--verde); }

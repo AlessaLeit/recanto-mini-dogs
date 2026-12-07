@@ -52,6 +52,7 @@
 </template>
 
 <script setup>
+import { formatarValor } from '../utils/valor.js'
 import { ref, watch } from 'vue'
 import Icone from './Icone.vue'
 import { hojeLocal } from '../utils/data.js'
@@ -79,7 +80,6 @@ watch(() => props.show, (aberto) => {
 })
 
 function handleSubmit() { emit('confirmar', { pacote_id: props.pacote.id, ...form.value }) }
-function formatarValor(valor) { return Number(valor || 0).toFixed(2).replace('.', ',') }
 </script>
 
 <style scoped>

@@ -122,6 +122,7 @@
 </template>
 
 <script setup>
+import { formatarValor } from '../utils/valor.js'
 import Icone from '../components/Icone.vue'
 import { iconeStatus } from '../utils/status.js'
 import { ref, onMounted } from 'vue'
@@ -151,9 +152,6 @@ const form = ref(formDefault())
 
 function formatarData(dataStr) {
   return new Date(dataStr + 'T00:00:00').toLocaleDateString('pt-BR')
-}
-function formatarValor(valor) {
-  return Number(valor || 0).toFixed(2).replace('.', ',')
 }
 
 async function carregar() {

@@ -18,7 +18,7 @@
           'outro-mes': !dia.atual,
           'hoje': dia.hoje,
           'tem-banho': dia.temBanho,
-          'selecionado': props.dataSelecionada === getDataDia(dia)
+          'selecionado': dia.atual && props.dataSelecionada === getDataDia(dia)
         }"
         @click="dia.atual && selecionarData(dia)"
       >{{ dia.numero }}</span>
@@ -47,6 +47,7 @@ const diasCalendario = computed(() => {
   const ultimoDia = new Date(ano, mes + 1, 0)
   const dias = []
   const hoje = new Date()
+  const datasComBanho = new Set(props.banhos.map(b => String(b.data_banho || '').slice(0, 10)))
 
   for (let i = primeiroDia.getDay() - 1; i >= 0; i--) {
     const data = new Date(ano, mes, -i)
@@ -54,11 +55,11 @@ const diasCalendario = computed(() => {
   }
   for (let i = 1; i <= ultimoDia.getDate(); i++) {
     const data = new Date(ano, mes, i)
-    const dataStr = data.toISOString().split('T')[0]
+    const dataStr = getDataDia({ numero: i })
     dias.push({
       numero: i, atual: true,
       hoje: data.toDateString() === hoje.toDateString(),
-      temBanho: props.banhos.some(b => b.data_banho === dataStr)
+      temBanho: datasComBanho.has(dataStr)
     })
   }
   const restante = 42 - dias.length
@@ -68,8 +69,10 @@ const diasCalendario = computed(() => {
   return dias
 })
 
+// AAAA-MM-DD montado à mão: toISOString() converte para UTC e pode trocar o dia.
 function getDataDia(dia) {
-  return new Date(anoAtual.value, mesAtual.value, dia.numero).toISOString().split('T')[0]
+  const mes = String(mesAtual.value + 1).padStart(2, '0')
+  return `${anoAtual.value}-${mes}-${String(dia.numero).padStart(2, '0')}`
 }
 function selecionarData(dia) { emit('data-selecionada', getDataDia(dia)) }
 function mesAnterior() { dataAtual.value = new Date(anoAtual.value, mesAtual.value - 1, 1) }

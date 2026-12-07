@@ -1,7 +1,7 @@
 <template>
   <div class="dashboard">
     <div class="page-header">
-      <h1 class="page-title">Dashboard</h1>
+      <h1 class="page-title">Agenda</h1>
       <div class="periodo-filtro">
         <label for="periodo-select">Período</label>
         <select id="periodo-select" v-model="statsFiltro">
@@ -48,7 +48,11 @@
 
         <div class="card">
           <div class="card-title"><span class="card-title-bar"></span>Calendário de Banhos</div>
-          <CalendarioMes :banhos="agendamentosStore.agendamentosDashboard" @data-selecionada="onDataSelecionada" />
+          <CalendarioMes
+            :banhos="diasComBanho"
+            :data-selecionada="dataSelecionada"
+            @data-selecionada="onDataSelecionada"
+          />
         </div>
       </div>
 
@@ -116,19 +120,31 @@
     </div>
 
     <div class="card">
-      <div class="card-title"><span class="card-title-bar"></span>Pacotes em Aberto</div>
+      <div class="card-title">
+        <span class="card-title-bar"></span>Pacotes em Aberto
+        <span v-if="pacotesEmAberto.length" class="contador-aberto">{{ pacotesEmAberto.length }}</span>
+      </div>
       <div v-if="pacotesEmAberto.length === 0" class="empty-state">
         Nenhum pacote em aberto
       </div>
-      <div class="grid-3" v-else>
-        <PacoteCard
-          v-for="pacote in pacotesEmAberto.slice(0, 6)"
-          :key="pacote.id"
-          :pacote="pacote"
-          @pagar="abrirPagamento"
-          @detalhes="verDetalhes"
-        />
-      </div>
+      <template v-else>
+        <div class="grid-3">
+          <PacoteCard
+            v-for="pacote in pacotesEmAbertoVisiveis"
+            :key="pacote.id"
+            :pacote="pacote"
+            @pagar="abrirPagamento"
+            @detalhes="verDetalhes"
+          />
+        </div>
+        <button
+          v-if="pacotesEmAberto.length > LIMITE_EM_ABERTO"
+          class="btn-mostrar-todos"
+          @click="mostrarTodosEmAberto = !mostrarTodosEmAberto"
+        >
+          {{ mostrarTodosEmAberto ? 'Mostrar menos' : `Mostrar todos (${pacotesEmAberto.length})` }}
+        </button>
+      </template>
     </div>
 
     <div class="card">
@@ -226,6 +242,7 @@
 </template>
 
 <script setup>
+import { formatarValor } from '../utils/valor.js'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useClientesStore } from '../stores/clientes'
@@ -349,13 +366,37 @@ const pacotesFechadosHoje = computed(() =>
 )
 
 // Em aberto: ainda devendo, sem estar atrasado (atrasado tem card próprio,
-// senão o mesmo pacote apareceria nos dois lugares).
+// senão o mesmo pacote apareceria nos dois lugares). Parcial também deve.
+// Ordem: primeiro os que já fecharam e falta pagar, depois parcial, depois em
+// aberto; dentro de cada grupo, o mais antigo primeiro.
+const ORDEM_EM_ABERTO = { fechado: 0, parcial: 1, em_aberto: 2 }
 const pacotesEmAberto = computed(() =>
-  pacotesStore.pacotes.filter(p => p.ativo && (
-    p.status_pagamento === 'em_aberto' ||
-    p.status_pagamento === 'fechado'
-  ))
+  pacotesStore.pacotes
+    .filter(p => p.ativo && p.status_pagamento in ORDEM_EM_ABERTO)
+    .sort((a, b) =>
+      ORDEM_EM_ABERTO[a.status_pagamento] - ORDEM_EM_ABERTO[b.status_pagamento] || a.id - b.id
+    )
 )
+const LIMITE_EM_ABERTO = 6
+const mostrarTodosEmAberto = ref(false)
+const pacotesEmAbertoVisiveis = computed(() =>
+  mostrarTodosEmAberto.value
+    ? pacotesEmAberto.value
+    : pacotesEmAberto.value.slice(0, LIMITE_EM_ABERTO)
+)
+
+// Dias com banho para marcar no calendário: agendamentos de todos os pacotes
+// ativos, os banhos avulsos e os do dia carregado no painel.
+const diasComBanho = computed(() => {
+  const datas = new Set()
+  for (const p of pacotesStore.pacotes) {
+    if (!p.ativo) continue
+    for (const a of p.agendamentos || []) if (a.data_banho) datas.add(a.data_banho.slice(0, 10))
+  }
+  for (const a of agendamentosStore.avulsos) if (a.data_banho) datas.add(a.data_banho.slice(0, 10))
+  for (const a of agendamentosStore.agendamentosDashboard) if (a.data_banho) datas.add(a.data_banho.slice(0, 10))
+  return [...datas].map(data_banho => ({ data_banho }))
+})
 
 // Atrasado: o cliente já iniciou um pacote novo sem ter quitado este.
 const pacotesAtrasados = computed(() =>
@@ -369,9 +410,6 @@ const banhosRecentes = computed(() => {
   return banhos.sort((a, b) => new Date(b.data_banho) - new Date(a.data_banho)).slice(0, 5)
 })
 
-function formatarValor(valor) {
-  return Number(valor || 0).toFixed(2).replace('.', ',')
-}
 function abrirPagamento(pacote) {
   pacoteSelecionado.value = pacote
   showPagamento.value = true
@@ -460,6 +498,7 @@ async function salvarAgendamento() {
 onMounted(async () => {
   clientesStore.fetchClientes()
   pacotesStore.fetchPacotes({ incluir_inativos: true })
+  agendamentosStore.fetchAvulsos()
   await carregarAgendamentos()
 })
 </script>
@@ -624,6 +663,26 @@ onMounted(async () => {
   padding: 2px 9px;
   border-radius: 999px;
 }
+.contador-aberto {
+  background: var(--dourado-claro);
+  color: #6b4c00;
+  font-size: 0.75rem;
+  font-weight: 800;
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+.btn-mostrar-todos {
+  display: block;
+  margin: 1rem auto 0;
+  padding: 0.5rem 1.2rem;
+  background: var(--creme-escuro);
+  color: var(--marrom);
+  border: none;
+  border-radius: 7px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.btn-mostrar-todos:hover { background: var(--dourado-claro); }
 .card-header-row {
   display: flex;
   justify-content: space-between;

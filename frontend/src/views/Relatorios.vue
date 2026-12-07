@@ -87,6 +87,7 @@
 </template>
 
 <script setup>
+import { formatarValor } from '../utils/valor.js'
 import Icone from '../components/Icone.vue'
 import { ref } from 'vue'
 import api from '../api'
@@ -107,7 +108,6 @@ async function gerarRelatorio() {
   } catch (err) { alert('Erro ao gerar relatório: ' + (err.response?.data?.detail || err)) }
   finally { loading.value = false }
 }
-function formatarValor(valor) { return Number(valor || 0).toFixed(2).replace('.', ',') }
 </script>
 
 <style scoped>
