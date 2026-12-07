@@ -693,3 +693,45 @@ def test_sobra_nao_paga_pacote_de_outro_pet_nem_pacote_anterior():
 
     assert client.get(f"/api/v1/pacotes/{p_outro['id']}").json()["valor_pago"] == 0
     assert client.get(f"/api/v1/pacotes/{_proximo_pacote(d['id'], p1['id'])['id']}").json()["valor_pago"] == 30
+
+
+# --- Pagamento adiantado (crédito sem pacote) ---
+
+def test_pagamento_adiantado_fica_aberto_e_entra_no_proximo_pacote():
+    c = client.post("/api/v1/clientes/", json={"nome": "Cliente Adiantado"}).json()
+    d = client.post("/api/v1/cachorros/", json={"cliente_id": c["id"], "nome": "Lola", "porte": "pequeno"}).json()
+    assert _saldo_credito(c["id"]) == 0
+
+    r = client.post("/api/v1/creditos/", json={
+        "cliente_id": c["id"], "valor": 100, "data_pagamento": "2026-12-01", "tipo_pagamento": "dinheiro"})
+    assert r.status_code == 201 and r.json()["saldo"] == 100
+    assert _saldo_credito(c["id"]) == 100
+
+    # Pacote novo de R$ 120: usa os R$ 100 e fica faltando R$ 20
+    p = client.post("/api/v1/pacotes/", json={
+        "cachorro_id": d["id"], "tipo_plano": "quinzenal", "dia_da_semana": "terca",
+        "valor_banho_base": 60, "valor_cobrado": 120}).json()
+    p = client.get(f"/api/v1/pacotes/{p['id']}").json()
+    assert p["valor_pago"] == 100 and p["status_pagamento"] == "parcial"
+    pg = p["pagamentos"][0]
+    assert pg["tipo_pagamento"] == "dinheiro" and pg["data_pagamento"] == "2026-12-01"
+    assert pg["observacao"] == "Crédito adiantado de 01/12/2026"
+    assert _saldo_credito(c["id"]) == 0
+
+
+def test_pagamento_adiantado_maior_que_o_pacote_guarda_o_resto():
+    c = client.post("/api/v1/clientes/", json={"nome": "Cliente Adiantado"}).json()
+    d = client.post("/api/v1/cachorros/", json={"cliente_id": c["id"], "nome": "Lola", "porte": "pequeno"}).json()
+    client.post("/api/v1/creditos/", json={"cliente_id": c["id"], "valor": 200})
+    p = client.post("/api/v1/pacotes/", json={
+        "cachorro_id": d["id"], "tipo_plano": "quinzenal", "dia_da_semana": "terca",
+        "valor_banho_base": 60, "valor_cobrado": 120}).json()
+    assert client.get(f"/api/v1/pacotes/{p['id']}").json()["status_pagamento"] == "pago"
+    assert _saldo_credito(c["id"]) == 80
+
+
+def test_pagamento_adiantado_valida_valor_e_cliente():
+    c = client.post("/api/v1/clientes/", json={"nome": "Cliente Adiantado"}).json()
+    assert client.post("/api/v1/creditos/", json={"cliente_id": c["id"], "valor": 0}).status_code == 422
+    assert client.post("/api/v1/creditos/", json={"cliente_id": c["id"], "valor": -5}).status_code == 422
+    assert client.post("/api/v1/creditos/", json={"cliente_id": 99999, "valor": 50}).status_code == 404

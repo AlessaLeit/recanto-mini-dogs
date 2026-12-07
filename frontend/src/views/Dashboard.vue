@@ -87,7 +87,7 @@
                   </div>
                   <span class="status-badge" :class="`status-${entry.ag.status_presenca}`">
                     <Icone :nome="iconeStatus(entry.ag.status_presenca)" />
-                    {{ entry.ag.status_presenca.toUpperCase() }}
+                    {{ rotuloStatus(entry.ag.status_presenca).toUpperCase() }}
                   </span>
                 </div>
               </div>
@@ -232,7 +232,7 @@ import { useClientesStore } from '../stores/clientes'
 import { usePacotesStore } from '../stores/pacotes'
 import PacoteCard from '../components/PacoteCard.vue'
 import Icone from '../components/Icone.vue'
-import { iconeStatus } from '../utils/status.js'
+import { iconeStatus, rotuloStatus } from '../utils/status.js'
 import CalendarioMes from '../components/CalendarioMes.vue'
 import PagamentoForm from '../components/PagamentoForm.vue'
 import { useAgendamentosStore } from '../stores/agendamentos.js'

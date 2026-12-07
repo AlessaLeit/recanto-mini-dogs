@@ -105,12 +105,12 @@
                   :class="statusDoCachorro(ag, cachorro.id)"
                 >
                   <Icone :nome="iconeStatus(statusDoCachorro(ag, cachorro.id))" />
-                  {{ cachorro.nome }}: {{ statusDoCachorro(ag, cachorro.id).toUpperCase() }}
+                  {{ cachorro.nome }}: {{ rotuloStatus(statusDoCachorro(ag, cachorro.id)).toUpperCase() }}
                 </span>
               </template>
               <span v-else class="status-badge" :class="ag.status_presenca">
                 <Icone :nome="iconeStatus(ag.status_presenca)" />
-                {{ ag.status_presenca?.toUpperCase() }}
+                {{ rotuloStatus(ag.status_presenca).toUpperCase() }}
               </span>
             </td>
             <td :class="{ 'clickable-cell': !pacote?.fechado }" @click="!pacote?.fechado && abrirEditarExtras(ag)">{{ ag.extras?.info || '-' }}</td>
@@ -510,7 +510,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { usePacotesStore } from '../stores/pacotes.js'
 import { hojeLocal } from '../utils/data.js'
 import Icone from '../components/Icone.vue'
-import { iconeStatus } from '../utils/status.js'
+import { iconeStatus, rotuloStatus } from '../utils/status.js'
 
 const route = useRoute()
 const router = useRouter()
