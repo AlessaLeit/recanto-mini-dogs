@@ -42,6 +42,7 @@
               >
                 <Icone :nome="iconeStatus(pet.status)" />
                 {{ pet.nome }}
+                <Icone v-if="pet.ag.extras?.info" nome="nota" class="pet-nota" title="Tem observação" />
               </button>
             </div>
           </li>
@@ -64,6 +65,32 @@
         >
           <Icone :nome="iconeStatus(op.status)" /> {{ op.rotulo }}
         </button>
+
+        <div class="obs">
+          <template v-if="editandoObs">
+            <label class="sr-only" for="obs-motorista">Observação do banho</label>
+            <textarea
+              id="obs-motorista"
+              ref="campoObs"
+              v-model="textoObs"
+              rows="3"
+              maxlength="300"
+              placeholder="Ex.: cliente pediu para buscar às 10h"
+            ></textarea>
+            <div class="obs-acoes">
+              <button class="obs-cancelar" @click="editandoObs = false" :disabled="salvando">Voltar</button>
+              <button class="obs-salvar" @click="salvarObs" :disabled="salvando">Salvar</button>
+            </div>
+          </template>
+          <template v-else>
+            <div v-if="obsAtual" class="obs-atual"><Icone nome="nota" /> {{ obsAtual }}</div>
+            <button class="obs-abrir" @click="abrirObs">
+              <Icone :nome="obsAtual ? 'editar' : 'mais'" />
+              {{ obsAtual ? 'Editar observação' : 'Adicionar observação' }}
+            </button>
+          </template>
+        </div>
+
         <button class="escolha-cancelar" @click="petEscolhido = null">Cancelar</button>
       </div>
     </div>
@@ -71,7 +98,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import Icone from './Icone.vue'
 import { agendamentosApi } from '../api/agendamentos.js'
 import { hojeLocal, formatarDataBR } from '../utils/data.js'
@@ -94,6 +121,9 @@ const banhos = ref([])
 const aviso = ref(null)
 const petEscolhido = ref(null)
 const salvando = ref(false)
+const editandoObs = ref(false)
+const textoObs = ref('')
+const campoObs = ref(null)
 let timer = null
 let timerAviso = null
 
@@ -167,6 +197,37 @@ function abrirStatus(pet) {
   petEscolhido.value = pet
 }
 
+// A observação é do banho (agendamento): num pacote com mais de um cachorro,
+// vale para todos daquele dia. É a mesma "observação/itens extras" da Agenda.
+const obsAtual = computed(() => petEscolhido.value?.ag.extras?.info || '')
+
+watch(petEscolhido, () => { editandoObs.value = false })
+
+async function abrirObs() {
+  textoObs.value = obsAtual.value
+  editandoObs.value = true
+  await nextTick()
+  campoObs.value?.focus()
+}
+
+async function salvarObs() {
+  const pet = petEscolhido.value
+  if (!pet) return
+  salvando.value = true
+  try {
+    const extras = { ...(pet.ag.extras || {}), info: textoObs.value.trim() }
+    await agendamentosApi.atualizarStatus(pet.agId, { extras })
+    petEscolhido.value = null
+    mostrarAviso('Observação salva.', 'ok')
+    await carregar()
+  } catch (e) {
+    petEscolhido.value = null
+    mostrarAviso(e?.response?.data?.detail || 'Não foi possível salvar a observação. Tente de novo.')
+  } finally {
+    salvando.value = false
+  }
+}
+
 async function definirStatus(status) {
   const pet = petEscolhido.value
   if (!pet) return
@@ -223,7 +284,8 @@ function fechar() {
 
 function aoTeclar(e) {
   if (e.key !== 'Escape') return
-  if (petEscolhido.value) petEscolhido.value = null
+  if (editandoObs.value) editandoObs.value = false
+  else if (petEscolhido.value) petEscolhido.value = null
   else fechar()
 }
 
@@ -475,6 +537,8 @@ onBeforeUnmount(() => {
   padding: 22px;
   width: 100%;
   max-width: 380px;
+  max-height: 100%;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -528,6 +592,94 @@ onBeforeUnmount(() => {
   opacity: 0.6;
   cursor: wait;
 }
+.pet-nota {
+  opacity: 0.7;
+}
+.painel-aviso.ok {
+  background: var(--verde-bg);
+  color: #3f5a2b;
+}
+.obs {
+  border-top: 1px solid var(--creme-escuro);
+  margin-top: 6px;
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.obs-atual {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  background: var(--dourado-bg);
+  border-left: 4px solid var(--dourado);
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 1rem;
+  word-break: break-word;
+}
+.obs-abrir {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 50px;
+  border-radius: 12px;
+  border: 2px dashed var(--marrom-claro);
+  background: transparent;
+  color: var(--marrom);
+  font-size: 1.1rem;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+}
+.obs-abrir:hover {
+  background: var(--creme);
+}
+.obs textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 2px solid var(--dourado);
+  border-radius: 10px;
+  padding: 10px;
+  font-size: 1.05rem;
+  font-family: inherit;
+  resize: vertical;
+}
+.obs textarea:focus {
+  outline: none;
+  border-color: var(--marrom);
+}
+.obs-acoes {
+  display: flex;
+  gap: 8px;
+}
+.obs-cancelar,
+.obs-salvar {
+  flex: 1;
+  height: 48px;
+  border-radius: 10px;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+}
+.obs-cancelar {
+  background: transparent;
+  border: 2px solid var(--creme-escuro);
+  color: var(--text-muted);
+}
+.obs-salvar {
+  background: var(--marrom);
+  border: 2px solid var(--marrom);
+  color: var(--white);
+}
+.obs-salvar:disabled,
+.obs-cancelar:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
 .escolha-cancelar {
   margin-top: 4px;
   height: 44px;
