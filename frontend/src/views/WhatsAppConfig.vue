@@ -186,6 +186,7 @@
                 <div class="comanda-pet">{{ item.pet_nome }}</div>
                 <div class="comanda-meta">
                   Fechado em {{ formatarData(item.criado_em) }} · R$ {{ formatarValor(item.total) }}
+                  <template v-if="item.cliente_whatsapp"> · <Icone nome="mensagem" /> {{ item.cliente_whatsapp }}</template>
                 </div>
                 <div v-if="item.sem_whatsapp" class="comanda-estado erro">
                   <Icone nome="alerta" /> Cliente sem WhatsApp cadastrado
@@ -199,6 +200,38 @@
                 <div v-else-if="mensagemErro(item)" class="comanda-estado erro">
                   <Icone nome="alerta" /> {{ mensagemErro(item) }}
                 </div>
+
+                <!-- Corrige o número do cliente aqui mesmo, sem sair da tela -->
+                <button
+                  v-if="podeCorrigirNumero(item) && edicaoNumero.itemId !== item.id"
+                  type="button"
+                  class="link-corrigir"
+                  :disabled="enviando"
+                  @click="abrirEdicaoNumero(item)"
+                >
+                  <Icone nome="editar" /> {{ item.sem_whatsapp ? 'Cadastrar número' : 'Corrigir número' }}
+                </button>
+                <form
+                  v-if="edicaoNumero.itemId === item.id"
+                  class="form-numero"
+                  @submit.prevent="salvarNumero(item)"
+                >
+                  <label class="sr-only" :for="'numero-' + item.id">WhatsApp de {{ item.cliente_nome }}</label>
+                  <input
+                    :id="'numero-' + item.id"
+                    v-model="edicaoNumero.valor"
+                    inputmode="tel"
+                    maxlength="15"
+                    placeholder="(47) 99999-9999"
+                    autocomplete="off"
+                    @input="mascararNumero"
+                  />
+                  <button type="submit" class="btn btn-primario btn-sm" :disabled="edicaoNumero.salvando">
+                    {{ edicaoNumero.salvando ? 'Salvando...' : 'Salvar' }}
+                  </button>
+                  <button type="button" class="btn btn-ghost btn-sm" @click="fecharEdicaoNumero">Cancelar</button>
+                  <p v-if="edicaoNumero.erro" class="numero-erro" role="alert">{{ edicaoNumero.erro }}</p>
+                </form>
               </div>
               <button
                 class="btn btn-ghost btn-sm"
@@ -217,6 +250,7 @@
 import Icone from '../components/Icone.vue'
 import { ref, reactive, computed, watch, onMounted, onUnmounted } from 'vue'
 import whatsappApi from '../api/whatsapp'
+import clientesApi from '../api/clientes'
 
 // Pausa entre uma comanda e a próxima no envio em lote: evita rajada de
 // mensagens (o WhatsApp pode limitar/bloquear números que disparam em massa).
@@ -295,6 +329,65 @@ const todasMarcadas = computed(() =>
 
 function mensagemErro(item) {
   return estado[item.id] === 'erro' ? errosEnvio[item.id] : (item.ultimo_erro || null)
+}
+
+// ── Corrigir / cadastrar o número do cliente direto na lista ──
+const edicaoNumero = reactive({ itemId: null, valor: '', salvando: false, erro: '' })
+
+function podeCorrigirNumero(item) {
+  if (!item.cliente_id || estado[item.id] === 'ok' || estado[item.id] === 'enviando') return false
+  return item.sem_whatsapp || /n[úu]mero/i.test(mensagemErro(item) || '')
+}
+function abrirEdicaoNumero(item) {
+  edicaoNumero.itemId = item.id
+  edicaoNumero.valor = item.cliente_whatsapp || ''
+  edicaoNumero.erro = ''
+}
+function fecharEdicaoNumero() {
+  edicaoNumero.itemId = null
+  edicaoNumero.erro = ''
+}
+// Máscara enquanto digita: 47999999999 -> (47) 99999-9999
+function mascararNumero() {
+  edicaoNumero.erro = ''
+  const d = edicaoNumero.valor.replace(/\D/g, '').slice(0, 11)
+  let t = d
+  if (d.length > 10) t = `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`
+  else if (d.length > 6) t = `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`
+  else if (d.length > 2) t = `(${d.slice(0, 2)}) ${d.slice(2)}`
+  else if (d.length > 0) t = `(${d}`
+  edicaoNumero.valor = t
+}
+async function salvarNumero(item) {
+  const numero = edicaoNumero.valor.trim()
+  if (numero.replace(/\D/g, '').length < 10) {
+    edicaoNumero.erro = 'Informe o número com DDD.'
+    return
+  }
+  edicaoNumero.salvando = true
+  edicaoNumero.erro = ''
+  try {
+    const resp = await clientesApi.atualizar(item.cliente_id, { whatsapp: numero })
+    const salvo = resp.data?.whatsapp || numero
+    // Atualiza todas as comandas do mesmo cliente e limpa o erro antigo,
+    // para poder enviar de novo na hora.
+    for (const outro of pendentes.value) {
+      if (outro.cliente_id !== item.cliente_id) continue
+      outro.cliente_whatsapp = salvo
+      outro.sem_whatsapp = false
+      outro.ultimo_erro = null
+      if (estado[outro.id] === 'erro') delete estado[outro.id]
+      delete errosEnvio[outro.id]
+    }
+    fecharEdicaoNumero()
+  } catch (err) {
+    const detalhe = err.response?.data?.detail
+    edicaoNumero.erro = Array.isArray(detalhe)
+      ? detalhe.map(d => String(d.msg || '').replace(/^Value error, /, '')).join(' · ')
+      : (detalhe || 'Não foi possível salvar o número. Tente novamente.')
+  } finally {
+    edicaoNumero.salvando = false
+  }
 }
 
 function formatarValor(valor) {
@@ -591,6 +684,20 @@ onUnmounted(() => {
 .comanda-estado { display: flex; align-items: center; gap: 0.35rem; font-size: 0.82rem; font-weight: 700; margin-top: 0.35rem; color: var(--text-muted); }
 .comanda-estado.ok { color: var(--verde); }
 .comanda-estado.erro { color: var(--vermelho); }
+.comanda-meta .icone { vertical-align: -2px; }
+.link-corrigir {
+  display: inline-flex; align-items: center; gap: 0.3rem; margin-top: 0.4rem;
+  background: none; border: none; padding: 0; cursor: pointer;
+  color: var(--marrom); font-size: 0.82rem; font-weight: 800; text-decoration: underline;
+}
+.link-corrigir:disabled { opacity: 0.5; cursor: not-allowed; }
+.form-numero { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-top: 0.5rem; }
+.form-numero input {
+  width: 170px; padding: 0.4rem 0.6rem; border: 2px solid var(--dourado); border-radius: 7px;
+  font-size: 0.88rem; background: #fff;
+}
+.form-numero input:focus { outline: none; border-color: var(--marrom); }
+.numero-erro { flex-basis: 100%; margin: 0; color: var(--vermelho); font-size: 0.8rem; font-weight: 700; }
 
 /* ── BOTÕES ── */
 .btn {

@@ -72,6 +72,7 @@ def listar_comandas_pendentes(db: Session = Depends(get_db)):
         {
             "id": item.id,
             "pacote_id": item.pacote_id,
+            "cliente_id": item.pacote.cachorro.cliente_id if item.pacote.cachorro else None,
             "cliente_nome": item.pacote.cliente_nome,
             "pet_nome": item.pacote.pet_nome,
             "cliente_whatsapp": item.pacote.cliente_whatsapp,

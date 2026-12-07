@@ -789,3 +789,21 @@ def test_banho_avulso_marca_e_desmarca_aviso_de_pronto():
 
     r = client.put(f"/api/v1/agendamentos/{av['id']}", json={"avisado": False})
     assert r.json()["avisado_em"] is None
+
+
+def test_whatsapp_cadastrar_numero_na_lista_permite_enviar(zap_enviados):
+    """Cliente sem número: a lista traz o cliente_id, o número é salvo no
+    cliente e a mesma comanda passa a poder ser enviada."""
+    _pacote_fechado_whatsapp(whatsapp=None)
+    item = client.get("/api/v1/whatsapp/comandas-pendentes").json()[0]
+    assert item["sem_whatsapp"] is True and item["cliente_id"]
+
+    r = client.put(f"/api/v1/clientes/{item['cliente_id']}", json={"whatsapp": "(47) 98877-6655"})
+    assert r.status_code == 200, r.text
+
+    item = client.get("/api/v1/whatsapp/comandas-pendentes").json()[0]
+    assert item["sem_whatsapp"] is False and item["cliente_whatsapp"]
+    r = client.post(f"/api/v1/whatsapp/comandas-pendentes/{item['id']}/enviar")
+    assert r.status_code == 200, r.text
+    assert len(zap_enviados) == 1
+    assert client.get("/api/v1/whatsapp/comandas-pendentes").json() == []
