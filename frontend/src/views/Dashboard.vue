@@ -244,7 +244,7 @@
     <PainelMotorista
       v-if="painelMotorista"
       :data-inicial="dataSelecionada"
-      @fechar="painelMotorista = false"
+      @fechar="painelMotorista = false; carregarAgendamentos()"
     />
   </div>
 </template>

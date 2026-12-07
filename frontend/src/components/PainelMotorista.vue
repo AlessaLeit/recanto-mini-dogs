@@ -10,48 +10,63 @@
         <button class="btn-hoje" :class="{ ativo: ehHoje }" @click="irParaHoje">Hoje</button>
         <button class="btn-nav" @click="mudarDia(1)" aria-label="Próximo dia">›</button>
       </div>
-      <div class="painel-acoes">
-        <span class="atualizado" v-if="atualizadoEm">Atualizado às {{ atualizadoEm }}</span>
-        <button class="btn-fechar" @click="fechar" aria-label="Fechar tela cheia">
-          <Icone nome="fechar" /> Sair
-        </button>
-      </div>
+      <button class="btn-fechar" @click="fechar" aria-label="Fechar tela cheia">
+        <Icone nome="fechar" /> Sair
+      </button>
     </header>
 
-    <div v-if="erro" class="painel-aviso">{{ erro }}</div>
+    <div v-if="aviso" class="painel-aviso" :class="aviso.tipo">{{ aviso.texto }}</div>
 
     <main class="painel-colunas">
       <section v-for="col in colunas" :key="col.turno" class="coluna" :class="`coluna-${col.turno}`">
         <h2 class="coluna-titulo">
           <Icone :nome="col.turno === 'tarde' ? 'tarde' : 'sol'" />
           {{ col.rotulo }}
-          <span class="coluna-qtd">{{ col.itens.length }} {{ col.itens.length === 1 ? 'banho' : 'banhos' }}</span>
+          <span v-if="col.total" class="coluna-qtd">
+            {{ col.faltam ? `Faltam ${col.faltam} de ${col.total}` : 'Todos feitos' }}
+          </span>
         </h2>
 
-        <div v-if="!col.itens.length" class="coluna-vazia">Nenhum banho {{ col.turno === 'tarde' ? 'à tarde' : 'de manhã' }}</div>
+        <div v-if="!col.grupos.length" class="coluna-vazia">Nenhum banho</div>
 
-        <ol v-else class="lista">
-          <li v-for="(ag, i) in col.itens" :key="ag.id" class="item" :class="`st-${ag.status_presenca}`">
-            <span class="item-num">{{ i + 1 }}</span>
-            <div class="item-corpo">
-              <div class="item-linha1">
-                <span class="item-pet">{{ ag.pet_nome }}</span>
-                <span v-if="ag.avulso" class="tag-avulso">avulso</span>
-                <span class="item-status" :class="`st-${ag.status_presenca}`">
-                  <Icone :nome="iconeStatus(ag.status_presenca)" /> {{ rotuloStatus(ag.status_presenca) }}
-                </span>
-              </div>
-              <div class="item-cliente">{{ ag.cliente_nome }}</div>
-              <div class="item-endereco" :class="{ vazio: !ag.cliente_endereco }">
-                <Icone nome="local" />
-                {{ ag.cliente_endereco || 'Sem endereço cadastrado' }}
-              </div>
-              <div v-if="ag.extras?.info" class="item-obs"><Icone nome="nota" /> {{ ag.extras.info }}</div>
+        <ul v-else class="lista">
+          <li v-for="g in col.grupos" :key="g.chave" class="cliente" :class="{ resolvido: !g.pendente }">
+            <div class="cliente-nome">{{ g.cliente }}</div>
+            <div class="pets">
+              <button
+                v-for="pet in g.pets"
+                :key="pet.chave"
+                class="pet"
+                :class="`st-${pet.status}`"
+                @click="abrirStatus(pet)"
+              >
+                <Icone :nome="iconeStatus(pet.status)" />
+                {{ pet.nome }}
+              </button>
             </div>
           </li>
-        </ol>
+        </ul>
       </section>
     </main>
+
+    <!-- Escolha do status ao tocar num cachorro -->
+    <div v-if="petEscolhido" class="escolha-fundo" @click.self="petEscolhido = null">
+      <div class="escolha">
+        <div class="escolha-pet">{{ petEscolhido.nome }}</div>
+        <div class="escolha-cliente">{{ petEscolhido.cliente }}</div>
+        <button
+          v-for="op in OPCOES"
+          :key="op.status"
+          class="escolha-op"
+          :class="[`st-${op.status}`, { atual: petEscolhido.status === op.status }]"
+          :disabled="salvando"
+          @click="definirStatus(op.status)"
+        >
+          <Icone :nome="iconeStatus(op.status)" /> {{ op.rotulo }}
+        </button>
+        <button class="escolha-cancelar" @click="petEscolhido = null">Cancelar</button>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -60,46 +75,124 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import Icone from './Icone.vue'
 import { agendamentosApi } from '../api/agendamentos.js'
 import { hojeLocal, formatarDataBR } from '../utils/data.js'
-import { iconeStatus, rotuloStatus } from '../utils/status.js'
+import { iconeStatus } from '../utils/status.js'
 
 const props = defineProps({
   dataInicial: { type: String, default: null },
 })
 const emit = defineEmits(['fechar'])
 
+const OPCOES = [
+  { status: 'pendente', rotulo: 'Pendente' },
+  { status: 'concluido', rotulo: 'Banho feito' },
+  { status: 'faltou', rotulo: 'Faltou' },
+]
+
 const raiz = ref(null)
 const data = ref(props.dataInicial || hojeLocal())
 const banhos = ref([])
-const erro = ref('')
-const atualizadoEm = ref('')
+const aviso = ref(null)
+const petEscolhido = ref(null)
+const salvando = ref(false)
 let timer = null
+let timerAviso = null
 
 const ehHoje = computed(() => data.value === hojeLocal())
 
 const diaSemana = computed(() => {
   const nome = new Date(`${data.value}T00:00:00`).toLocaleDateString('pt-BR', { weekday: 'long' })
-  return `Banhos de ${nome.charAt(0).toUpperCase()}${nome.slice(1)}`
+  return `${nome.charAt(0).toUpperCase()}${nome.slice(1)}`
 })
 
-// Pendentes primeiro, depois concluídos e faltas, mantendo a ordem da agenda.
-const ORDEM = { pendente: 0, concluido: 1, faltou: 2 }
-const ordenar = (lista) => [...lista].sort(
-  (a, b) => (ORDEM[a.status_presenca] ?? 0) - (ORDEM[b.status_presenca] ?? 0)
-)
+// Cada cachorro vira um botão. Num pacote com mais de um cachorro, cada um tem
+// o seu status (presencas); nos demais, vale o status do banho.
+function petsDoBanho(ag) {
+  const lista = ag.cachorros || []
+  if (lista.length > 1) {
+    return lista.map(c => ({
+      chave: `${ag.id}-${c.id}`, agId: ag.id, cachorroId: c.id, ag,
+      nome: c.nome, status: c.status || 'pendente', cliente: ag.cliente_nome,
+    }))
+  }
+  return [{
+    chave: `${ag.id}`, agId: ag.id, cachorroId: null, ag,
+    nome: ag.pet_nome, status: ag.status_presenca || 'pendente', cliente: ag.cliente_nome,
+  }]
+}
+
+// Junta os cachorros do mesmo cliente num cartão só (por turno).
+function agrupar(lista) {
+  const grupos = new Map()
+  for (const ag of lista) {
+    const chave = String(ag.cliente_nome || '').trim().toLowerCase() || `ag-${ag.id}`
+    if (!grupos.has(chave)) grupos.set(chave, { chave, cliente: ag.cliente_nome, pets: [] })
+    grupos.get(chave).pets.push(...petsDoBanho(ag))
+  }
+  const resultado = [...grupos.values()].map(g => ({
+    ...g, pendente: g.pets.some(p => p.status === 'pendente'),
+  }))
+  // Quem ainda falta buscar fica no topo
+  return resultado.sort((a, b) => Number(b.pendente) - Number(a.pendente))
+}
 
 const colunas = computed(() => [
-  { turno: 'manha', rotulo: 'Manhã', itens: ordenar(banhos.value.filter(b => b.turno !== 'tarde')) },
-  { turno: 'tarde', rotulo: 'Tarde', itens: ordenar(banhos.value.filter(b => b.turno === 'tarde')) },
-])
+  ['manha', 'Manhã', banhos.value.filter(b => b.turno !== 'tarde')],
+  ['tarde', 'Tarde', banhos.value.filter(b => b.turno === 'tarde')],
+].map(([turno, rotulo, lista]) => {
+  const grupos = agrupar(lista)
+  const pets = grupos.flatMap(g => g.pets)
+  return {
+    turno, rotulo, grupos,
+    total: pets.length,
+    faltam: pets.filter(p => p.status === 'pendente').length,
+  }
+}))
+
+function mostrarAviso(texto, tipo = 'erro') {
+  aviso.value = { texto, tipo }
+  clearTimeout(timerAviso)
+  timerAviso = setTimeout(() => { aviso.value = null }, 5000)
+}
 
 async function carregar() {
   try {
     const resp = await agendamentosApi.listarDashboard(data.value)
     banhos.value = Array.isArray(resp.data) ? resp.data : []
-    erro.value = ''
-    atualizadoEm.value = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
   } catch (e) {
-    erro.value = 'Não foi possível atualizar agora. Tentando de novo em instantes...'
+    mostrarAviso('Não foi possível atualizar agora. Tentando de novo em instantes...')
+  }
+}
+
+function abrirStatus(pet) {
+  petEscolhido.value = pet
+}
+
+async function definirStatus(status) {
+  const pet = petEscolhido.value
+  if (!pet) return
+  if (pet.status === status) {
+    petEscolhido.value = null
+    return
+  }
+  salvando.value = true
+  try {
+    let payload
+    if (pet.cachorroId) {
+      const presencas = {}
+      for (const c of pet.ag.cachorros) presencas[c.id] = c.status || 'pendente'
+      presencas[pet.cachorroId] = status
+      payload = { presencas }
+    } else {
+      payload = { status_presenca: status }
+    }
+    await agendamentosApi.atualizarStatus(pet.agId, payload)
+    petEscolhido.value = null
+    await carregar()
+  } catch (e) {
+    petEscolhido.value = null
+    mostrarAviso(e?.response?.data?.detail || 'Não foi possível salvar o status. Tente de novo.')
+  } finally {
+    salvando.value = false
   }
 }
 
@@ -129,7 +222,9 @@ function fechar() {
 }
 
 function aoTeclar(e) {
-  if (e.key === 'Escape') fechar()
+  if (e.key !== 'Escape') return
+  if (petEscolhido.value) petEscolhido.value = null
+  else fechar()
 }
 
 // Se o navegador sair da tela cheia (ex.: tecla Esc), fecha o painel junto.
@@ -154,6 +249,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   clearInterval(timer)
+  clearTimeout(timerAviso)
   document.removeEventListener('keydown', aoTeclar)
   document.removeEventListener('fullscreenchange', aoMudarFullscreen)
   document.body.style.overflow = ''
@@ -178,18 +274,18 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 16px 28px;
+  padding: 14px 28px;
   background: var(--marrom);
   color: var(--white);
   flex-wrap: wrap;
 }
 .painel-dia {
-  font-size: 1.9rem;
+  font-size: 1.8rem;
   font-weight: 800;
   line-height: 1.1;
 }
 .painel-data {
-  font-size: 1.1rem;
+  font-size: 1.05rem;
   color: var(--dourado-claro);
   font-weight: 600;
 }
@@ -207,15 +303,14 @@ onBeforeUnmount(() => {
   border-radius: 10px;
   cursor: pointer;
   font-weight: 700;
+  height: 48px;
 }
 .btn-nav {
   width: 48px;
-  height: 48px;
   font-size: 1.8rem;
   line-height: 1;
 }
 .btn-hoje {
-  height: 48px;
   padding: 0 20px;
   font-size: 1.05rem;
 }
@@ -224,17 +319,7 @@ onBeforeUnmount(() => {
   border-color: var(--dourado);
   color: var(--marrom);
 }
-.painel-acoes {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-.atualizado {
-  font-size: 0.9rem;
-  color: rgba(255, 255, 255, 0.75);
-}
 .btn-fechar {
-  height: 48px;
   padding: 0 18px;
   font-size: 1rem;
   display: inline-flex;
@@ -312,119 +397,146 @@ onBeforeUnmount(() => {
 .lista {
   list-style: none;
   margin: 0;
-  padding: 8px 12px 12px;
+  padding: 6px 16px 16px;
   overflow-y: auto;
 }
-.item {
-  display: flex;
-  gap: 14px;
-  padding: 14px 10px;
+.cliente {
+  padding: 14px 0;
   border-bottom: 1px solid var(--creme-escuro);
 }
-.item:last-child {
+.cliente:last-child {
   border-bottom: none;
 }
-.item-num {
-  flex: 0 0 auto;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: var(--marrom);
-  color: var(--white);
+.cliente-nome {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--marrom-medio);
+  margin-bottom: 8px;
+}
+.cliente.resolvido .cliente-nome {
+  color: var(--text-muted);
+}
+.pets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.pet {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 8px 20px 8px 14px;
+  border-radius: 12px;
+  border: 2px solid transparent;
+  font-size: 1.6rem;
   font-weight: 800;
-  font-size: 1.2rem;
+  cursor: pointer;
+  font-family: inherit;
+  transition: transform 0.1s;
+}
+.pet:active {
+  transform: scale(0.97);
+}
+.pet :deep(svg) {
+  width: 22px;
+  height: 22px;
+}
+.pet.st-pendente {
+  background: var(--dourado-bg);
+  border-color: var(--dourado);
+  color: var(--marrom);
+}
+.pet.st-concluido {
+  background: var(--verde-bg);
+  border-color: var(--verde-claro);
+  color: #3f5a2b;
+}
+.pet.st-faltou {
+  background: #fdecea;
+  border-color: #f1b5ad;
+  color: #a12b1f;
+  text-decoration: line-through;
+}
+
+/* Escolha de status */
+.escolha-fundo {
+  position: absolute;
+  inset: 0;
+  background: rgba(46, 30, 15, 0.55);
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: 16px;
 }
-.coluna-tarde .item-num {
-  background: #4f6e38;
+.escolha {
+  background: var(--white);
+  border-radius: 16px;
+  padding: 22px;
+  width: 100%;
+  max-width: 380px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: var(--shadow-md);
 }
-.item-corpo {
-  flex: 1;
-  min-width: 0;
+.escolha-pet {
+  font-size: 1.8rem;
+  font-weight: 800;
+  text-align: center;
+  line-height: 1.1;
 }
-.item-linha1 {
+.escolha-cliente {
+  text-align: center;
+  color: var(--text-muted);
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.escolha-op {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 10px;
-  flex-wrap: wrap;
-}
-.item-pet {
-  font-size: 1.6rem;
+  height: 60px;
+  border-radius: 12px;
+  border: 2px solid transparent;
+  font-size: 1.3rem;
   font-weight: 800;
-  line-height: 1.15;
+  cursor: pointer;
+  font-family: inherit;
 }
-.tag-avulso {
-  font-size: 0.8rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  background: var(--creme-escuro);
-  color: var(--marrom-medio);
-  padding: 2px 8px;
-  border-radius: 6px;
-}
-.item-status {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 0.95rem;
-  font-weight: 700;
-  padding: 4px 10px;
-  border-radius: 999px;
-  white-space: nowrap;
-}
-.item-status.st-pendente {
+.escolha-op.st-pendente {
   background: var(--dourado-bg);
-  color: var(--marrom-claro);
+  border-color: var(--dourado);
+  color: var(--marrom);
 }
-.item-status.st-concluido {
-  background: var(--verde-bg);
-  color: #3f5a2b;
+.escolha-op.st-concluido {
+  background: var(--verde);
+  border-color: var(--verde);
+  color: var(--white);
 }
-.item-status.st-faltou {
+.escolha-op.st-faltou {
   background: #fdecea;
+  border-color: #e9a59c;
   color: #a12b1f;
 }
-.item-cliente {
-  font-size: 1.15rem;
-  color: var(--marrom-medio);
-  font-weight: 600;
-  margin-top: 2px;
+.escolha-op.atual {
+  outline: 3px solid var(--marrom);
+  outline-offset: 2px;
 }
-.item-endereco {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  font-size: 1.15rem;
-  margin-top: 6px;
-  color: var(--text);
+.escolha-op:disabled {
+  opacity: 0.6;
+  cursor: wait;
 }
-.item-endereco.vazio {
+.escolha-cancelar {
+  margin-top: 4px;
+  height: 44px;
+  border: none;
+  background: transparent;
   color: var(--text-muted);
-  font-style: italic;
   font-size: 1rem;
-}
-.item-obs {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 8px;
-  font-size: 1rem;
-  background: var(--dourado-bg);
-  border-left: 4px solid var(--dourado);
-  padding: 4px 10px;
-  border-radius: 6px;
-}
-
-/* Já feito ou faltou: fica apagadinho para o motorista focar nos que faltam */
-.item.st-concluido,
-.item.st-faltou {
-  opacity: 0.5;
-}
-.item.st-faltou .item-pet {
-  text-decoration: line-through;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 @media (max-width: 900px) {
@@ -441,15 +553,6 @@ onBeforeUnmount(() => {
   .painel-dia {
     font-size: 1.4rem;
   }
-  .painel-data {
-    font-size: 1rem;
-  }
-  .painel-acoes {
-    margin-left: auto;
-  }
-  .atualizado {
-    display: none;
-  }
   .btn-nav,
   .btn-hoje,
   .btn-fechar {
@@ -464,9 +567,7 @@ onBeforeUnmount(() => {
     gap: 14px;
     flex: none;
   }
-  .coluna {
-    overflow: visible;
-  }
+  .coluna,
   .lista {
     overflow: visible;
   }
@@ -474,12 +575,12 @@ onBeforeUnmount(() => {
     font-size: 1.35rem;
     padding: 12px 14px;
   }
-  .item-pet {
+  .pet {
     font-size: 1.35rem;
+    min-height: 52px;
   }
-  .item-cliente,
-  .item-endereco {
-    font-size: 1.05rem;
+  .escolha-fundo {
+    position: fixed;
   }
 }
 </style>
