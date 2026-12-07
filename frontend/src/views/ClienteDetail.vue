@@ -39,6 +39,18 @@
         <div v-if="totalEmAberto > 0" class="aviso-pendencia">
           Este cliente tem <strong>R$ {{ formatarValor(totalEmAberto) }}</strong> em aberto.
           Confira se não é o pagamento de um pacote antigo.
+          <button
+            type="button"
+            class="btn-descontar-aberto"
+            :disabled="salvandoAdiantado"
+            @click="descontarPacoteAberto"
+          >
+            <Icone nome="check" />
+            Descontar {{ pacotesPendentes.length > 1 ? 'dos pacotes em aberto' : 'do pacote em aberto' }}
+          </button>
+          <small class="descontar-ajuda">
+            O valor informado abaixo paga o que está em aberto (atrasados primeiro); se sobrar, vira crédito.
+          </small>
         </div>
 
         <label for="adiantado-valor">Valor</label>
@@ -548,31 +560,40 @@ const meses = computed(() => {
 // Pagamento do mês: quita os pacotes do mês um por um — primeiro os atrasados,
 // depois o mais antigo. O que passar do total vai para o último, e a sobra vira
 // crédito como sempre.
+// Distribui um valor entre pacotes com saldo, um por um: atrasados primeiro,
+// depois o mais antigo. O que passar do total vai para o último pacote, e o
+// backend transforma a sobra em crédito (descontado no próximo pacote).
+async function pagarEmOrdem(pacotesLista, valor, tipoPagamento) {
+  const saldo = (p) => Math.max((p.valor_cobrado || 0) - (p.valor_pago || 0), 0)
+  const atrasado = (p) => (p.status_pagamento === 'atrasado' ? 0 : 1)
+  const pendentes = pacotesLista
+    .filter(p => saldo(p) > 0.001)
+    .sort((a, b) => (atrasado(a) - atrasado(b)) || (a.id - b.id))
+  let restante = Math.round(valor * 100) / 100
+  for (let i = 0; i < pendentes.length && restante > 0.001; i++) {
+    const ultimo = i === pendentes.length - 1
+    const parte = ultimo ? restante : Math.min(restante, saldo(pendentes[i]))
+    await pacotesStore.registrarPagamento(pendentes[i].id, {
+      valor_pago: Math.round(parte * 100) / 100,
+      data_pagamento: hojeLocal(),
+      tipo_pagamento: tipoPagamento,
+      fechar_pacote: false
+    })
+    delete formPagamento[pendentes[i].id]
+    restante = Math.round((restante - parte) * 100) / 100
+  }
+}
+
 async function marcarPagoMes(mes) {
   const dados = formMes[mes.chave]
   if (!dados.valor_pago || dados.valor_pago <= 0) {
     alert('Informe um valor válido.')
     return
   }
-  const atrasado = (b) => (b.pacote.status_pagamento === 'atrasado' ? 0 : 1)
-  const pendentes = mes.blocos
-    .filter(b => b.saldoRestante > 0.001)
-    .sort((a, b) => (atrasado(a) - atrasado(b)) || (a.pacote.id - b.pacote.id))
-  if (!pendentes.length) return
+  if (!mes.blocos.some(b => b.saldoRestante > 0.001)) return
   salvandoPagamento.value = mes.chave
-  let restante = Math.round(dados.valor_pago * 100) / 100
   try {
-    for (let i = 0; i < pendentes.length && restante > 0.001; i++) {
-      const ultimo = i === pendentes.length - 1
-      const parte = ultimo ? restante : Math.min(restante, pendentes[i].saldoRestante)
-      await pacotesStore.registrarPagamento(pendentes[i].pacote.id, {
-        valor_pago: Math.round(parte * 100) / 100,
-        data_pagamento: hojeLocal(),
-        tipo_pagamento: dados.tipo_pagamento,
-        fechar_pacote: false
-      })
-      restante = Math.round((restante - parte) * 100) / 100
-    }
+    await pagarEmOrdem(mes.blocos.map(b => b.pacote), dados.valor_pago, dados.tipo_pagamento)
     delete formMes[mes.chave]
     for (const b of mes.blocos) delete formPagamento[b.pacote.id]
   } catch (err) {
@@ -607,6 +628,26 @@ function abrirAdiantado() {
   formAdiantado.valor = null
   formAdiantado.tipo_pagamento = 'pix'
   showAdiantado.value = true
+}
+
+// Botão do aviso: em vez de guardar como crédito, usa o valor para pagar o que
+// o cliente tem em aberto.
+async function descontarPacoteAberto() {
+  if (!formAdiantado.valor || formAdiantado.valor <= 0) {
+    alert('Informe o valor recebido no campo "Valor".')
+    return
+  }
+  salvandoAdiantado.value = true
+  try {
+    await pagarEmOrdem(pacotesPendentes.value.filter(p => p.ativo !== false), formAdiantado.valor, formAdiantado.tipo_pagamento)
+    showAdiantado.value = false
+  } catch (err) {
+    alert('Erro ao registrar pagamento: ' + (err.response?.data?.detail || err.message))
+  } finally {
+    salvandoAdiantado.value = false
+    for (const k of Object.keys(formMes)) delete formMes[k]
+    await carregarTudo()
+  }
 }
 
 async function salvarAdiantado() {
@@ -893,6 +934,15 @@ onMounted(carregarTudo)
   border-radius: 7px; padding: 0.6rem 0.8rem;
   font-size: 0.82rem; line-height: 1.4;
 }
+.btn-descontar-aberto {
+  display: flex; align-items: center; justify-content: center; gap: 0.4rem;
+  width: 100%; margin-top: 0.55rem; padding: 0.5rem 0.8rem;
+  border: none; border-radius: 7px; cursor: pointer;
+  background: #b94040; color: #fff; font-weight: 800; font-size: 0.85rem;
+}
+.btn-descontar-aberto:hover:not(:disabled) { background: #a03535; }
+.btn-descontar-aberto:disabled { opacity: 0.6; cursor: wait; }
+.descontar-ajuda { display: block; margin-top: 0.35rem; font-size: 0.75rem; color: #8a3a3a; }
 .modal-acoes { display: flex; gap: 0.5rem; margin-top: 1rem; }
 .modal-acoes button { flex: 1; }
 .btn-cancelar {
